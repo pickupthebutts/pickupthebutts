@@ -69,7 +69,7 @@ const FLAT = {
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
-let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], timer;
+let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -124,7 +124,25 @@ function nextType() {
     bag = TYPES.slice();
     for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
   }
-  return bag.pop();
+  let i = bag.map(t => !!pics[t[0]]).lastIndexOf(true);
+  if (i < 0) { // в остатке набора только незагруженные виды — берём любой из готовых
+    bag = TYPES.filter(t => pics[t[0]]).sort(() => Math.random() - .5);
+    i = bag.length - 1;
+  }
+  return i < 0 ? undefined : bag.splice(i, 1)[0];
+}
+
+// Картинки один раз загружаются в память: иначе при обрыве связи новые окурки выходят невидимыми.
+const pics = {};
+async function load(id, wait = 2000) {
+  try {
+    pics[id] = await Promise.all(['', '-flat'].map(async s => {
+      const res = await fetch(`../assets/${id}${s}.webp`);
+      if (!res.ok) throw new Error(res.status);
+      return URL.createObjectURL(await res.blob());
+    }));
+    start(ROOMS[current]);
+  } catch { setTimeout(load, wait, id, Math.min(wait * 2, 30000)); }
 }
 
 function place(b) {
@@ -136,13 +154,15 @@ function place(b) {
 }
 
 function add(room) {
-  const type = nextType(), len = buttLength() * type[1] / 450 * rnd(.93, 1.07);
+  const type = nextType();
+  if (!type) return;
+  const len = buttLength() * type[1] / 450 * rnd(.93, 1.07);
   const spot = findSpot(room, len);
   if (!spot) { bag.push(type); return; } // пол заполнен — ждём, пока освободится место
   const el = document.createElement('div'), btn = document.createElement('button');
   el.className = 'butt'; btn.type = 'button';
   const [l, t, w, h] = FLAT[type[0]];
-  btn.innerHTML = `<span class="pic"><img src="../assets/${type[0]}.webp" alt="" draggable="false"><img class="flat" src="../assets/${type[0]}-flat.webp" alt="" draggable="false" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`;
+  btn.innerHTML = `<span class="pic"><img src="${pics[type[0]][0]}" alt="" draggable="false"><img class="flat" src="${pics[type[0]][1]}" alt="" draggable="false" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`;
   btn.style.setProperty('--f', Math.random() < .5 ? -1 : 1);
   const b = { type, len, el, btn, ...spot };
   const squash = () => {
@@ -209,8 +229,21 @@ function rustle() {
 // На телефоне браузер разрешает звук только после отпускания пальца.
 for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
+// Первые окурки ложатся, как только загрузились первые картинки.
+function start(room) {
+  if (room.seen || Object.keys(pics).length < START) return;
+  room.seen = true;
+  for (let i = 0; i < START; i++) add(room);
+  plan();
+}
+
+// Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
+const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
 function tick() {
-  timer = setTimeout(() => { add(ROOMS[current]); tick(); }, rnd(MIN_WAIT, MAX_WAIT));
+  const left = due - Date.now();
+  if (document.hidden || !ROOMS[current].seen || (left > 0 && left <= MAX_WAIT)) return;
+  plan();
+  add(ROOMS[current]);
 }
 
 function refit(room) {
@@ -232,14 +265,17 @@ function choose(id) {
     r.el.classList.toggle('on', k === id);
     r.btn.setAttribute('aria-pressed', k === id);
   }
-  const room = ROOMS[id];
-  if (!room.seen) { room.seen = true; for (let i = 0; i < START; i++) add(room); }
-  clearTimeout(timer); tick();
+  plan();
+  start(ROOMS[id]);
 }
 
-for (const t of TYPES) for (const s of ['', '-flat']) new Image().src = `../assets/${t[0]}${s}.webp`;
 I18N.onChange(translate);
 layout();
 choose('living');
+for (const t of TYPES) load(t[0]);
+let clock;
+const wake = () => { clearInterval(clock); clock = setInterval(tick, 500); };
+wake();
+for (const type of ['visibilitychange', 'pageshow', 'focus']) addEventListener(type, wake);
 let rt;
 addEventListener('resize', () => { layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); });
