@@ -4,20 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Собери окурки</title>
-<meta name="description" content="Медленная бесконечная игра: выбери комнату и собирай окурки.">
+<meta name="description" content="Медленная бесконечная браузерная игра.">
 <link rel="icon" href="./assets/a3.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600&display=swap">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./common.css">
+<link rel="stylesheet" href="./home.css">
 </head>
 <body>
-<main id="view" aria-label="Пол с окурками">
-  <h1 class="sr">Собери окурки</h1>
-  <div id="stage"></div>
+<header id="top">
+  <span class="brand">pickupthebutts</span>
+  <div id="lang" role="group" data-aria="lang">
+    <button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+  </div>
+  <button type="button" id="account" data-aria="account">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.900 2 7.500 6"/></svg>
+    <span data-t="account"></span>
+  </button>
+</header>
+<dialog id="cabinet" aria-labelledby="cab-h">
+  <h2 id="cab-h" data-t="account"></h2>
+  <p data-t="soon"></p>
+  <form method="dialog"><button data-t="close"></button></form>
+</dialog>
+<main>
+  <a id="play" href="./game/index.html">
+    <img src="./assets/living.webp" alt="" width="1672" height="941">
+    <img class="b b1" src="./assets/c1.webp" alt="">
+    <img class="b b2" src="./assets/b8.webp" alt="">
+    <img class="b b3" src="./assets/a2.webp" alt="">
+    <h1 data-t="title">Собери окурки</h1>
+  </a>
 </main>
-<div id="count" class="panel"><span>Собрано</span> <b id="n">0</b></div>
-<nav id="rooms" class="panel" aria-label="Выбор места"></nav>
-<script src="./game.js"></script>
+<script src="./common.js"></script>
 </body>
 </html>

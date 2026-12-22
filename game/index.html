@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Собери окурки</title>
+<meta name="description" content="Медленная бесконечная игра: выбери комнату и собирай окурки.">
+<link rel="icon" href="../assets/a3.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@500;600&display=swap">
+<link rel="stylesheet" href="../common.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header id="top">
+  <h1 class="brand"><a href="../index.html" data-t="title">Собери окурки</a></h1>
+  <div id="lang" role="group" data-aria="lang">
+    <button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+  </div>
+  <button type="button" id="account" data-aria="account">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.900 2 7.500 6"/></svg>
+    <span data-t="account"></span>
+  </button>
+</header>
+<dialog id="cabinet" aria-labelledby="cab-h">
+  <h2 id="cab-h" data-t="account"></h2>
+  <p data-t="soon"></p>
+  <form method="dialog"><button data-t="close"></button></form>
+</dialog>
+<main id="view" data-aria="floor">
+  <div id="stage"></div>
+</main>
+<div id="count" class="panel"><span data-t="collected"></span> <b id="n">0</b></div>
+<nav id="rooms" class="panel" data-aria="places"></nav>
+<script src="../common.js"></script>
+<script src="./game.js"></script>
+</body>
+</html>

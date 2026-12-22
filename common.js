@@ -1,0 +1,37 @@
+'use strict';
+// Общее для всех страниц: язык и кнопка личного кабинета.
+const I18N = (() => {
+  const TEXT = {
+    ru: { title: 'Собери окурки', account: 'Личный кабинет', soon: 'Кабинет пока не работает. Вход появится позже.', close: 'Закрыть',
+          lang: 'Язык', collected: 'Собрано', floor: 'Пол с окурками', places: 'Выбор места', butt: 'Окурок' },
+    en: { title: 'Pick Up the Butts', account: 'My account', soon: 'Accounts aren’t available yet. Sign-in will be added later.', close: 'Close',
+          lang: 'Language', collected: 'Collected', floor: 'Floor with cigarette butts', places: 'Choose a place', butt: 'Cigarette butt' },
+  };
+  const listeners = [];
+  let saved;
+  try { saved = localStorage.getItem('lang'); } catch {}
+  const api = {
+    lang: TEXT[saved] ? saved : (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en',
+    t: key => TEXT[api.lang][key],
+    onChange(fn) { listeners.push(fn); fn(); },
+    set(lang) {
+      api.lang = lang;
+      try { localStorage.setItem('lang', lang); } catch {}
+      apply();
+    },
+  };
+  function apply() {
+    document.documentElement.lang = api.lang;
+    document.title = api.t('title');
+    document.querySelectorAll('[data-t]').forEach(e => { e.textContent = api.t(e.dataset.t); });
+    document.querySelectorAll('[data-aria]').forEach(e => e.setAttribute('aria-label', api.t(e.dataset.aria)));
+    document.querySelectorAll('[data-lang]').forEach(e => e.setAttribute('aria-pressed', e.dataset.lang === api.lang));
+    listeners.forEach(fn => fn());
+  }
+  document.querySelectorAll('[data-lang]').forEach(e => { e.onclick = () => api.set(e.dataset.lang); });
+  apply();
+  return api;
+})();
+
+// Личный кабинет подключим позже, пока кнопка открывает пояснение.
+document.getElementById('account').onclick = () => document.getElementById('cabinet').showModal();
