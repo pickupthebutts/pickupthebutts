@@ -1,6 +1,13 @@
 // Вход и счёт игрока. Устроено как в игре Kameralog о живописи: Firebase, вход через Google или по почте, кабинет отдельной страницей.
-// Пока FIREBASE = null, кнопка кабинета показывает прежнее окно «Кабинет пока не работает».
-const FIREBASE = null;
+// Эти настройки не секретны: доступ к данным ограничивают правила в firestore.rules.
+const FIREBASE = {
+  apiKey: 'AIzaSyBeYMVU0Xt3Vf3sTtSfXzSakPb7RUqFfvU',
+  authDomain: 'pickupthebutts-354bf.firebaseapp.com',
+  projectId: 'pickupthebutts-354bf',
+  storageBucket: 'pickupthebutts-354bf.firebasestorage.app',
+  messagingSenderId: '571322404695',
+  appId: '1:571322404695:web:b7c7c12ba5d81a4192b812',
+};
 const SDK = 'https://www.gstatic.com/firebasejs/12.0.0/firebase-';
 const ROOMS = ['living', 'kitchen', 'bath', 'bedroom', 'asphalt'];
 
