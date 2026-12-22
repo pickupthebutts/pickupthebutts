@@ -100,7 +100,7 @@ function layout() {
 const spine = (x, y, a, len) => [-.5, -.25, 0, .25, .5].map(t => [x + Math.cos(a) * len * t, y + Math.sin(a) * len * t]);
 
 function fits(room, x, y, a, len, self) {
-  const pad = 20 / scale, ui = [$('count'), nav].map(e => e.getBoundingClientRect());
+  const pad = 20 / scale, ui = [$('count'), $('full'), nav].map(e => e.getBoundingClientRect());
   const pts = spine(x, y, a, len);
   for (const [px, py] of pts) {
     const [sx, sy] = toScreen(px, py);
@@ -278,4 +278,26 @@ const wake = () => { clearInterval(clock); clock = setInterval(tick, 500); };
 wake();
 for (const type of ['visibilitychange', 'pageshow', 'focus']) addEventListener(type, wake);
 let rt;
-addEventListener('resize', () => { layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); });
+const relayout = () => { layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); };
+addEventListener('resize', relayout);
+
+// На весь экран: остаются только пол и кнопка Х. Где браузер не умеет полный экран (iPhone), игра занимает всю страницу.
+const root = document.documentElement, full = $('full');
+const isFull = () => root.classList.contains('full');
+const labelFull = () => full.setAttribute('aria-label', I18N.t(isFull() ? 'exit' : 'full'));
+function setFull(on) {
+  root.classList.toggle('full', on);
+  labelFull();
+  relayout();
+}
+full.onclick = () => {
+  const on = !isFull();
+  setFull(on);
+  if (on) (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {});
+  else if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+};
+for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement && isFull()) setFull(false);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !document.fullscreenElement) setFull(false); });
+I18N.onChange(labelFull);
