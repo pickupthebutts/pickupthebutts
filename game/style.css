@@ -6,9 +6,15 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 .bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .butt{position:absolute;width:0;height:0;filter:drop-shadow(2px 4px 2px #2b211866);animation:come 1.8s ease-out both}
 .butt button{position:absolute;display:block;padding:14px;transform:translate(-50%,-50%) rotate(var(--a))}
-.butt img{display:block;width:100%;height:100%;transform:scaleY(var(--f));pointer-events:none;-webkit-user-drag:none}
+.pic{position:relative;display:block;width:100%;height:100%;transform:scaleY(var(--f));pointer-events:none}
+.pic img{display:block;width:100%;height:100%;-webkit-user-drag:none}
+.pic .flat{position:absolute;visibility:hidden;transform:scale(1.03,1.35)}
+.squashed .pic img{visibility:hidden}
+.squashed .pic .flat{visibility:visible;animation:squash .15s ease-out}
+@keyframes squash{0%{transform:scale(1,.8)}45%{transform:scale(1.07,1.6)}100%{transform:scale(1.03,1.35)}}
 .butt button:focus-visible{outline:4px solid var(--accent);border-radius:12px}
-.butt.gone{pointer-events:none;opacity:0;animation:none;transition:opacity 1s ease-in}
+.butt.squashed{pointer-events:none;animation:none;filter:drop-shadow(0 1px 1px #2b211859)}
+.butt.gone{opacity:0;animation:none;transition:opacity 1s ease-in}
 @keyframes come{from{opacity:0}}
 .panel{position:fixed;background:var(--paper);border:1.5px solid var(--ink);border-radius:10px}
 #count{left:max(16px,env(safe-area-inset-left));top:calc(var(--top) + 14px);padding:9px 14px;color:var(--muted);pointer-events:none}
@@ -21,4 +27,4 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 #rooms button[aria-pressed=true] img{border-color:var(--accent);outline:1.5px solid var(--accent)}
 #rooms button:focus-visible{outline:2px solid var(--accent)}
 @media(max-width:480px){#rooms{gap:0;padding:4px}#rooms button{width:calc((100vw - 28px)/5);max-width:78px;font-size:12px}#rooms img{width:44px;height:32px}}
-@media(prefers-reduced-motion:reduce){.room,.room.on,.butt.gone{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}}
+@media(prefers-reduced-motion:reduce){.room,.room.on,.butt.gone{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}.squashed .pic .flat{animation:none}}

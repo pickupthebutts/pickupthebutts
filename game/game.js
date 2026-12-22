@@ -1,6 +1,7 @@
 'use strict';
 // Темп: 4 окурка на старте, дальше по одному каждые 4–9 секунд.
 const START = 4, MIN_WAIT = 4000, MAX_WAIT = 9000;
+const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const W = 1672, H = 941;
 
 // blocks — мебель, куда окурки не попадают: [x0, y0, x1, y1] в системе bw × bh.
@@ -37,6 +38,33 @@ const TYPES = [
   ['c8',456,100,{ ru: 'сплющенная самокрутка', en: 'flattened roll-up' }],
   ['c9',172,99,{ ru: 'смятый фильтр', en: 'squashed filter' }],
 ];
+
+// Сплющенная картинка поверх обычной: [left, top, width, height] в процентах от обычной.
+const FLAT = {
+  a1: [-1.3, -11.9, 104.7, 131.0],
+  a2: [0.0, -7.3, 102.1, 114.5],
+  a3: [-11.3, -13.7, 128.8, 117.6],
+  a4: [-1.9, -9.4, 105.1, 128.2],
+  a6: [-0.6, -1.2, 99.8, 101.8],
+  a8: [-0.5, -0.8, 104.4, 104.0],
+  a9: [-1.6, -8.9, 106.5, 104.0],
+  b1: [-2.3, -13.8, 105.7, 150.0],
+  b3: [-3.4, -2.3, 107.3, 100.0],
+  b4: [-3.2, -27.9, 108.0, 144.1],
+  b6: [-2.5, -6.9, 105.6, 106.9],
+  b7: [-10.4, -3.0, 128.9, 118.8],
+  b8: [-3.9, 0.0, 110.1, 100.7],
+  b9: [-2.3, -6.1, 108.9, 124.5],
+  c1: [-0.7, -15.7, 101.8, 144.6],
+  c2: [-3.5, -33.3, 107.1, 181.5],
+  c3: [-4.4, -19.2, 105.6, 157.5],
+  c4: [0.0, -1.9, 102.2, 133.6],
+  c5: [-1.1, -5.8, 104.8, 131.1],
+  c6: [-1.3, -17.4, 102.2, 143.5],
+  c7: [-0.2, 1.7, 102.6, 114.7],
+  c8: [-1.8, 0.0, 104.4, 131.0],
+  c9: [-14.5, 4.0, 133.1, 122.2],
+};
 
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), nav = $('rooms');
@@ -113,17 +141,22 @@ function add(room) {
   if (!spot) { bag.push(type); return; } // пол заполнен — ждём, пока освободится место
   const el = document.createElement('div'), btn = document.createElement('button');
   el.className = 'butt'; btn.type = 'button';
-  btn.innerHTML = `<img src="../assets/${type[0]}.webp" alt="" draggable="false">`;
+  const [l, t, w, h] = FLAT[type[0]];
+  btn.innerHTML = `<span class="pic"><img src="../assets/${type[0]}.webp" alt="" draggable="false"><img class="flat" src="../assets/${type[0]}-flat.webp" alt="" draggable="false" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`;
   btn.style.setProperty('--f', Math.random() < .5 ? -1 : 1);
   const b = { type, len, el, btn, ...spot };
-  btn.onclick = () => {
+  const squash = () => {
     if (!room.butts.includes(b)) return;
     room.butts.splice(room.butts.indexOf(b), 1);
     btn.disabled = true;
-    el.classList.add('gone');
+    el.classList.add('squashed');
+    rustle();
     $('n').textContent = ++count;
-    setTimeout(() => el.remove(), 1100);
+    setTimeout(() => el.classList.add('gone'), HOLD);
+    setTimeout(() => el.remove(), HOLD + 1100);
   };
+  btn.onpointerdown = e => { if (e.button === 0) squash(); };
+  btn.onclick = squash; // клавиатура и программы чтения с экрана
   el.append(btn); room.el.append(el); room.butts.push(b); label(b); place(b);
 }
 
@@ -135,6 +168,46 @@ function translate() {
     r.butts.forEach(label);
   }
 }
+
+// Мягкое шуршание бумаги: шум с неровной огибающей и редкими хрусткими зёрнами.
+let audio;
+function paper(ctx) {
+  const sr = ctx.sampleRate, n = Math.round(sr * .46), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  const swells = [[.03, .022, 1], [rnd(.1, .14), .035, rnd(.45, .7)], [rnd(.2, .27), .05, rnd(.2, .35)]];
+  let flutter = .5, aim = .5;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    if (i % 160 === 0) aim = rnd(.25, 1);
+    flutter += (aim - flutter) * .012;
+    const env = swells.reduce((s, [c, w, a]) => s + a * Math.exp(-(((t - c) / w) ** 2)), 0);
+    d[i] = (Math.random() * 2 - 1) * env * flutter * .55;
+  }
+  for (let k = 0; k < 16; k++) {
+    const at = Math.round(sr * (.015 + .3 * Math.random() ** 1.7)), len = Math.round(sr * rnd(.002, .006)), a = rnd(.1, .35);
+    for (let i = 0; i < len && at + i < n; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.sin(Math.PI * i / len);
+  }
+  return buf;
+}
+function playPaper(ctx) {
+  const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), body = ctx.createBiquadFilter(), out = ctx.createGain();
+  src.buffer = paper(ctx); src.playbackRate.value = rnd(.88, 1.08);
+  hp.type = 'highpass'; hp.frequency.value = 280; hp.Q.value = .5;
+  lp.type = 'lowpass'; lp.frequency.value = rnd(3000, 3900); lp.Q.value = .4;
+  body.type = 'peaking'; body.frequency.value = 650; body.Q.value = .6; body.gain.value = 5; // тёплая середина вместо шипения
+  out.gain.value = .45;
+  src.connect(hp).connect(lp).connect(body).connect(out).connect(ctx.destination);
+  src.start();
+}
+function rustle() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio ||= new AC();
+  if (audio.state === 'running') return playPaper(audio);
+  const asked = performance.now();
+  audio.resume().then(() => { if (performance.now() - asked < 600) playPaper(audio); }).catch(() => {});
+}
+// На телефоне браузер разрешает звук только после отпускания пальца.
+for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
 function tick() {
   timer = setTimeout(() => { add(ROOMS[current]); tick(); }, rnd(MIN_WAIT, MAX_WAIT));
@@ -164,7 +237,7 @@ function choose(id) {
   clearTimeout(timer); tick();
 }
 
-for (const t of TYPES) new Image().src = `../assets/${t[0]}.webp`;
+for (const t of TYPES) for (const s of ['', '-flat']) new Image().src = `../assets/${t[0]}${s}.webp`;
 I18N.onChange(translate);
 layout();
 choose('living');

@@ -2,9 +2,9 @@
 // Общее для всех страниц: язык и кнопка личного кабинета.
 const I18N = (() => {
   const TEXT = {
-    ru: { title: 'Собери окурки', account: 'Личный кабинет', soon: 'Кабинет пока не работает. Вход появится позже.', close: 'Закрыть',
+    ru: { title: 'Собери окурки', account: 'Личный кабинет', soon: 'Кабинет пока не работает. Вход появится позже.', close: 'Закрыть', feedback: 'Обратная связь',
           lang: 'Язык', collected: 'Собрано', floor: 'Пол с окурками', places: 'Выбор места', butt: 'Окурок' },
-    en: { title: 'Pick Up the Butts', account: 'My account', soon: 'Accounts aren’t available yet. Sign-in will be added later.', close: 'Close',
+    en: { title: 'Pick Up the Butts', account: 'My account', soon: 'Accounts aren’t available yet. Sign-in will be added later.', close: 'Close', feedback: 'Feedback',
           lang: 'Language', collected: 'Collected', floor: 'Floor with cigarette butts', places: 'Choose a place', butt: 'Cigarette butt' },
   };
   const listeners = [];
