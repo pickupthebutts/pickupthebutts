@@ -2,9 +2,9 @@
 // Общее для всех страниц: язык и кнопка личного кабинета.
 const I18N = (() => {
   const TEXT = {
-    ru: { title: 'Собери окурки', account: 'Личный кабинет', soon: 'Кабинет пока не работает. Вход появится позже.', close: 'Закрыть', feedback: 'Обратная связь',
+    ru: { title: 'Собери окурки', account: 'Личный кабинет', soon: 'Кабинет пока не работает. Вход появится позже.', close: 'Закрыть', feedback: 'Обратная связь', play: 'В игру', logout: 'Выйти', guest: 'Войдите, чтобы видеть свой счёт.', signin: 'Войти', living: 'Гостиная', kitchen: 'Кухня', bath: 'Ванная', bedroom: 'Спальня', asphalt: 'Асфальт',
           lang: 'Язык', collected: 'Собрано', floor: 'Пол с окурками', places: 'Выбор места', full: 'На весь экран', exit: 'Выйти из полноэкранного режима', butt: 'Окурок' },
-    en: { title: 'Pick Up the Butts', account: 'My account', soon: 'Accounts aren’t available yet. Sign-in will be added later.', close: 'Close', feedback: 'Feedback',
+    en: { title: 'Pick Up the Butts', account: 'My account', soon: 'Accounts aren’t available yet. Sign-in will be added later.', close: 'Close', feedback: 'Feedback', play: 'Play', logout: 'Sign out', guest: 'Sign in to see your score.', signin: 'Sign in', living: 'Living room', kitchen: 'Kitchen', bath: 'Bathroom', bedroom: 'Bedroom', asphalt: 'Asphalt',
           lang: 'Language', collected: 'Collected', floor: 'Floor with cigarette butts', places: 'Choose a place', full: 'Full screen', exit: 'Exit full screen', butt: 'Cigarette butt' },
   };
   const listeners = [];

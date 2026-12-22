@@ -1,0 +1,16 @@
+body{min-height:100vh;min-height:100dvh;background:var(--paper)}
+#profile{width:min(520px,100%);margin:0 auto;padding:calc(var(--top) + 40px) 16px 40px;font-size:16px}
+h1{font-size:30px;font-weight:600;margin-bottom:16px}
+#guest p{margin-bottom:16px;color:var(--muted)}
+#who{color:var(--muted);overflow-wrap:anywhere}
+.sum{margin:20px 0 12px;font-size:18px}
+.sum b{margin-left:6px;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1.5px solid var(--line)}
+li img{width:52px;height:38px;object-fit:cover;border-radius:4px;border:1.5px solid var(--line)}
+li b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.acts{display:flex;align-items:center;gap:20px;margin-top:20px}
+#logout{height:44px;text-decoration:underline;text-underline-offset:3px}
+#logout:hover{color:var(--accent)}
+#profile .mail{margin-top:36px;padding-top:16px;border-top:1.5px solid var(--line);color:var(--muted)}
+#profile :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}

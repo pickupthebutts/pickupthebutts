@@ -172,6 +172,7 @@ function add(room) {
     el.classList.add('squashed');
     rustle();
     $('n').textContent = ++count;
+    document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
   };
@@ -270,6 +271,7 @@ function choose(id) {
 }
 
 I18N.onChange(translate);
+document.addEventListener('score', e => { $('n').textContent = count = e.detail; }); // после входа — общий счёт игрока
 layout();
 choose('living');
 for (const t of TYPES) load(t[0]);

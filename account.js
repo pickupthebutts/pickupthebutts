@@ -1,0 +1,179 @@
+// Вход и счёт игрока. Устроено как в игре Kameralog о живописи: Firebase, вход через Google или по почте, кабинет отдельной страницей.
+// Пока FIREBASE = null, кнопка кабинета показывает прежнее окно «Кабинет пока не работает».
+const FIREBASE = null;
+const SDK = 'https://www.gstatic.com/firebasejs/12.0.0/firebase-';
+const ROOMS = ['living', 'kitchen', 'bath', 'bedroom', 'asphalt'];
+
+const TEXT = {
+  ru: {
+    signin: 'Войти', signup: 'Создать аккаунт', google: 'Войти через Google', or: 'Или по почте', email: 'Электронная почта', password: 'Пароль', repeat: 'Повтор пароля',
+    have: 'У меня уже есть аккаунт', forgot: 'Забыли пароль?', hint: 'Придумайте отдельный пароль, не от почтового ящика. Играть можно и без входа.',
+    mismatch: 'Пароли не совпадают.', short: 'Нужен пароль не короче 8 символов.', needEmail: 'Сначала введите адрес почты.',
+    resetSent: 'Если такой аккаунт есть, придёт письмо со ссылкой. Проверьте и папку «Спам».', failed: 'Не получилось. Попробуйте позже.', offline: 'Сервис входа сейчас недоступен. Играть можно и без входа.',
+    'auth/invalid-credential': 'Почта или пароль не подходят.', 'auth/invalid-email': 'Проверьте адрес почты.', 'auth/email-already-in-use': 'Аккаунт с этой почтой уже есть. Войдите или восстановите пароль.',
+    'auth/weak-password': 'Слишком простой пароль.', 'auth/too-many-requests': 'Слишком много попыток. Попробуйте позже.', 'auth/popup-blocked': 'Браузер заблокировал окно Google. Разрешите всплывающие окна.',
+    'auth/popup-closed-by-user': 'Вход через Google отменён.', 'auth/network-request-failed': 'Нет связи с сервисом входа.', 'auth/unauthorized-domain': 'Адрес сайта не разрешён в настройках Firebase.', 'auth/operation-not-allowed': 'Этот способ входа не включён в Firebase.',
+  },
+  en: {
+    signin: 'Sign in', signup: 'Create account', google: 'Sign in with Google', or: 'Or use email', email: 'Email', password: 'Password', repeat: 'Repeat password',
+    have: 'I already have an account', forgot: 'Forgot password?', hint: 'Choose a separate password, not the one for your mailbox. You can also play without signing in.',
+    mismatch: 'Passwords don’t match.', short: 'Use at least 8 characters.', needEmail: 'Enter your email first.',
+    resetSent: 'If that account exists, a reset link is on its way. Check your spam folder too.', failed: 'That didn’t work. Try again later.', offline: 'Sign-in is unavailable right now. You can still play.',
+    'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Check the email address.', 'auth/email-already-in-use': 'This email already has an account. Sign in or reset the password.',
+    'auth/weak-password': 'That password is too weak.', 'auth/too-many-requests': 'Too many attempts. Try again later.', 'auth/popup-blocked': 'The browser blocked the Google window. Allow pop-ups.',
+    'auth/popup-closed-by-user': 'Google sign-in was cancelled.', 'auth/network-request-failed': 'Can’t reach the sign-in service.', 'auth/unauthorized-domain': 'This site isn’t allowed in the Firebase settings.', 'auth/operation-not-allowed': 'This sign-in method isn’t enabled in Firebase.',
+  },
+};
+const t = key => TEXT[I18N.lang][key];
+
+document.getElementById('enter')?.addEventListener('click', () => document.getElementById('account').click());
+if (FIREBASE) start();
+
+async function start() {
+  const $ = id => document.getElementById(id);
+  const button = $('account'), dialog = $('cabinet'), page = $('profile');
+  let user, registration = false, said = '', busy = false;
+
+  // Окно входа
+  dialog.querySelector('[data-t=soon]').outerHTML = `<div id="signin">
+    <button type="button" id="google" class="wide" data-a="google"></button>
+    <p data-a="or"></p>
+    <form id="mailform"><label><span data-a="email"></span><input id="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <label><span data-a="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+      <label id="again" hidden><span data-a="repeat"></span><input id="repeat" type="password" autocomplete="new-password"></label>
+      <p id="said" role="status"></p>
+      <button id="submit" class="wide"></button></form>
+    <div class="links"><button type="button" id="mode"></button><button type="button" id="forgot" data-a="forgot"></button></div>
+    <p data-a="hint"></p></div>`;
+  $('mailform').onsubmit = e => e.preventDefault(); // пока сервис входа не загрузился
+  const say = key => { said = key; $('said').textContent = key ? t(key) || t('failed') : ''; };
+
+  function draw() {
+    dialog.querySelectorAll('[data-a]').forEach(e => { e.textContent = t(e.dataset.a); });
+    $('submit').textContent = t(registration ? 'signup' : 'signin');
+    $('mode').textContent = t(registration ? 'have' : 'signup');
+    $('cab-h').textContent = t(registration ? 'signup' : 'signin');
+    const name = user ? I18N.t('account') : t('signin');
+    button.querySelector('span').textContent = name;
+    button.setAttribute('aria-label', name);
+    say(said);
+    if (page) drawPage();
+  }
+  button.onclick = () => {
+    if (!user) dialog.showModal();
+    else if (!page) location.href = new URL('./cabinet/index.html', import.meta.url).href;
+  };
+  $('mode').onclick = () => {
+    registration = !registration;
+    $('again').hidden = !registration;
+    $('repeat').required = registration;
+    $('password').autocomplete = registration ? 'new-password' : 'current-password';
+    said = '';
+    draw();
+  };
+
+  // Счёт. Каждое устройство хранит только свои числа и отправляет их целиком, поэтому повторная отправка ничего не удваивает.
+  const guest = {}, memory = {};
+  let own = {}, others = {}, cloud, stop, dirty = false, sending = false;
+  const sum = o => ROOMS.reduce((s, r) => s + (o[r] || 0), 0);
+  const total = () => sum(own) + Object.values(others).reduce((s, o) => s + sum(o), 0);
+  const read = key => { try { return localStorage.getItem(key) ?? memory[key]; } catch { return memory[key]; } };
+  const write = (key, value) => { memory[key] = value; try { localStorage.setItem(key, value); } catch {} };
+  const device = () => { let id = read('device'); if (!id) write('device', id = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('')); return id; };
+  const load = () => { try { return JSON.parse(read('score.' + user.uid)) || {}; } catch { return {}; } };
+  const show = () => { document.dispatchEvent(new CustomEvent('score', { detail: user ? total() : sum(guest) })); if (page) drawPage(); };
+  function count(room, n = 1) {
+    if (!user) { guest[room] = (guest[room] || 0) + n; return; }
+    own = load(); // вдруг игра открыта в двух вкладках
+    own[room] = (own[room] || 0) + n;
+    write('score.' + user.uid, JSON.stringify(own));
+    dirty = true;
+  }
+  document.addEventListener('butt', e => count(e.detail));
+
+  function drawPage() {
+    $('guest').hidden = !!user; $('member').hidden = !user;
+    if (!user) return;
+    $('who').textContent = user.displayName || user.email || '';
+    $('total').textContent = total().toLocaleString(I18N.lang);
+    for (const r of ROOMS) $('n-' + r).textContent = ((own[r] || 0) + Object.values(others).reduce((s, o) => s + (o[r] || 0), 0)).toLocaleString(I18N.lang);
+  }
+  I18N.onChange(draw);
+
+  let A, F, auth, db;
+  try {
+    const [App, AuthSdk, StoreSdk] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${SDK}${n}.js`)));
+    A = AuthSdk; F = StoreSdk;
+    const app = App.initializeApp(FIREBASE);
+    auth = A.getAuth(app); db = F.getFirestore(app);
+  } catch (e) { console.warn('account:', e.code || e.message); say('offline'); return; }
+
+  async function send() {
+    if (!user || !dirty || sending) return;
+    const uid = user.uid;
+    sending = true; dirty = false;
+    try { await F.setDoc(F.doc(db, 'players', uid, 'devices', device()), own); }
+    catch (e) { dirty = true; console.warn('score:', e.code); }
+    sending = false;
+  }
+  setInterval(send, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+
+  A.onAuthStateChanged(auth, next => {
+    stop?.(); user = next; others = {}; own = {}; cloud = false;
+    if (user) {
+      own = load();
+      for (const r of ROOMS) if (guest[r]) { count(r, guest[r]); delete guest[r]; } // собранное до входа не пропадает
+      const uid = user.uid;
+      stop = F.onSnapshot(F.collection(db, 'players', uid, 'devices'), snap => {
+        if (user?.uid !== uid) return;
+        others = {};
+        for (const d of snap.docs) if (d.id !== device()) others[d.id] = d.data();
+        if (!cloud && !snap.metadata.fromCache) { // первая сверка с сервером: что не доехало в прошлый раз, отправляем
+          cloud = true;
+          const mine = snap.docs.find(d => d.id === device())?.data() || {};
+          for (const r of ROOMS) {
+            if ((own[r] || 0) > (mine[r] || 0)) dirty = true;
+            else if (mine[r]) own[r] = mine[r];
+          }
+          write('score.' + uid, JSON.stringify(own));
+          send();
+        }
+        show();
+      }, e => console.warn('score:', e.code));
+      if (dialog.open) dialog.close();
+      $('password').value = $('repeat').value = '';
+      said = '';
+    }
+    draw(); show();
+  });
+
+  async function run(task) {
+    if (busy) return;
+    busy = true; say('');
+    auth.languageCode = I18N.lang;
+    try { await task(); } catch (e) {
+      if (['auth/wrong-password', 'auth/user-not-found'].includes(e.code)) e = { code: 'auth/invalid-credential' };
+      say(TEXT.en[e.code] ? e.code : 'failed'); console.warn('account:', e.code || e.message); }
+    busy = false;
+  }
+  $('google').onclick = () => run(() => A.signInWithPopup(auth, new A.GoogleAuthProvider()));
+  $('mailform').onsubmit = e => {
+    e.preventDefault();
+    const email = $('email').value.trim(), password = $('password').value;
+    run(async () => {
+      if (!registration) return A.signInWithEmailAndPassword(auth, email, password);
+      if (password.length < 8) return say('short');
+      if (password !== $('repeat').value) return say('mismatch');
+      const { user: created } = await A.createUserWithEmailAndPassword(auth, email, password);
+      A.sendEmailVerification(created).catch(() => {});
+    });
+  };
+  $('forgot').onclick = () => run(async () => {
+    const email = $('email');
+    if (!email.value.trim() || !email.checkValidity()) { say('needEmail'); email.focus(); return; }
+    await A.sendPasswordResetEmail(auth, email.value.trim());
+    say('resetSent');
+  });
+  if (page) $('logout').onclick = () => run(async () => { await send(); await A.signOut(auth); });
+}

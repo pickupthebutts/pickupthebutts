@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Игрок читает и меняет только свой счёт.
+    match /players/{uid}/devices/{device} {
+      function count(name) {
+        let n = request.resource.data.get(name, 0);
+        return n is int && n >= 0;
+      }
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['living', 'kitchen', 'bath', 'bedroom', 'asphalt'])
+        && count('living') && count('kitchen') && count('bath') && count('bedroom') && count('asphalt');
+    }
+  }
+}
