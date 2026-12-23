@@ -1,6 +1,8 @@
 'use strict';
 // Темп: 4 окурка на старте, дальше по одному каждые 4–9 секунд.
 const START = 4, MIN_WAIT = 4000, MAX_WAIT = 9000;
+// Убранная дочиста комната пустует не дольше 3–5 секунд, даже если открыта другая.
+const MIN_EMPTY = 3000, MAX_EMPTY = 4850; // запас на шаг проверки
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const W = 1672, H = 941;
 
@@ -177,8 +179,9 @@ function add(room) {
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
   };
-  btn.onpointerdown = e => { if (e.button === 0) squash(); };
-  btn.onclick = squash; // клавиатура и программы чтения с экрана
+  // На весь экран ждём отпускания пальца: нажатие может оказаться началом листания.
+  btn.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = squash; else squash(); } };
+  btn.onclick = e => { if (!e.detail || !swiped) squash(); }; // клавиатура и программы чтения с экрана
   el.append(btn); room.el.append(el); room.butts.push(b); label(b); place(b);
 }
 
@@ -267,14 +270,24 @@ function start(room) {
   if (room.seen || Object.keys(pics).length < START) return;
   room.seen = true;
   for (let i = 0; i < START; i++) add(room);
-  plan();
+  if (!due) plan();
 }
 
 // Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
 const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
 function tick() {
-  const left = due - Date.now();
-  if (document.hidden || !ROOMS[current].seen || (left > 0 && left <= MAX_WAIT)) return;
+  if (document.hidden) return;
+  const now = Date.now(), left = due - now;
+  for (const r of Object.values(ROOMS)) {
+    if (!r.seen || r.butts.length) { r.empty = 0; continue; }
+    if (!r.empty) r.empty = now + rnd(MIN_EMPTY, MAX_EMPTY);
+    else if (now >= r.empty || r.empty - now > MAX_EMPTY) {
+      add(r);
+      r.empty = 0;
+      if (r === ROOMS[current]) return plan();
+    }
+  }
+  if (!ROOMS[current].seen || !ROOMS[current].butts.length || (left > 0 && left <= MAX_WAIT)) return;
   plan();
   add(ROOMS[current]);
 }
@@ -298,7 +311,6 @@ function choose(id) {
     r.el.classList.toggle('on', k === id);
     r.btn.setAttribute('aria-pressed', k === id);
   }
-  plan();
   start(ROOMS[id]);
 }
 
@@ -309,12 +321,88 @@ preparePrize();
 choose('living');
 for (const t of TYPES) load(t[0]);
 let clock;
-const wake = () => { clearInterval(clock); clock = setInterval(tick, 500); };
+const wake = () => { clearInterval(clock); clock = setInterval(tick, 100); };
 wake();
 for (const type of ['visibilitychange', 'pageshow', 'focus']) addEventListener(type, wake);
 let rt;
-const relayout = () => { layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); };
+const relayout = () => { settle(); layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); };
 addEventListener('resize', relayout);
+
+// Листание комнат на весь экран: палец, мышь, стрелки, колесо. На первой и последней — упор.
+const ORDER = Object.keys(ROOMS), GLIDE = 380;
+let drag, tapped, swiped = false, slideTimer;
+const near = d => ROOMS[ORDER[ORDER.indexOf(current) + d]];
+
+function shift(room, dx, glide) { // сдвиг задан в пикселях экрана, комната может быть повёрнута
+  const d = dx / scale, s = room.el.style;
+  room.el.classList.add('slide');
+  room.el.classList.toggle('glide', !!glide);
+  s.transform = turned ? `translate(0,${-d}px)` : `translate(${d}px,0)`;
+  const [x0, x1, y0, y1] = turned ? [-oy, vh - oy, ox - vw, ox] : [-ox, vw - ox, -oy, vh - oy];
+  s.clipPath = `inset(${y0 / scale}px ${W - x1 / scale}px ${H - y1 / scale}px ${x0 / scale}px)`; // соседи не заходят друг на друга
+}
+function slide(dx, glide) {
+  for (const d of [-1, 0, 1]) if (near(d)) shift(near(d), dx + d * vw, glide);
+}
+function settle() {
+  clearTimeout(slideTimer);
+  drag = tapped = undefined;
+  for (const r of Object.values(ROOMS)) { r.el.classList.remove('slide', 'glide'); r.el.style.transform = r.el.style.clipPath = ''; }
+}
+function turnTo(d) { // d: -1 — предыдущая, 1 — следующая, 0 — вернуться на место
+  if (!near(d)) d = 0;
+  stage.getBoundingClientRect(); // закрепляет исходное положение перед движением
+  slide(-d * vw, true);
+  if (d) choose(ORDER[ORDER.indexOf(current) + d]);
+  slideTimer = setTimeout(settle, GLIDE);
+}
+function step(d) {
+  if (!near(d) || drag) return;
+  settle();
+  start(near(d));
+  slide(0);
+  turnTo(d);
+}
+
+view.addEventListener('pointerdown', e => {
+  if (!isFull() || e.button !== 0 || drag) return;
+  const tap = tapped;
+  settle();
+  swiped = false;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, tap };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.on) {
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return;
+    drag.on = swiped = true;
+    view.setPointerCapture(e.pointerId);
+    for (const d of [-1, 1]) if (near(d)) start(near(d));
+  }
+  slide(near(-Math.sign(dx)) ? Math.max(-vw, Math.min(vw, dx)) : dx * .2);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { on, tap, x, t } = drag, dx = e.clientX - x, up = type === 'pointerup';
+  drag = tapped = undefined;
+  if (!on) { if (up) tap?.(); return; }
+  const far = Math.abs(dx) > Math.min(vw * .2, 140) || (Math.abs(dx) > 30 && e.timeStamp - t < 300);
+  turnTo(up && far ? -Math.sign(dx) : 0);
+});
+addEventListener('keydown', e => {
+  if (isFull() && !e.repeat && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) step(e.key === 'ArrowLeft' ? -1 : 1);
+});
+let wheelAt = 0, wheelSum = 0, wheelDone = false;
+view.addEventListener('wheel', e => { // один жест — одна комната, инерция не считается
+  if (!isFull() || e.ctrlKey) return;
+  if (e.timeStamp - wheelAt > 180) { wheelSum = 0; wheelDone = false; }
+  wheelAt = e.timeStamp;
+  wheelSum += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (wheelDone || Math.abs(wheelSum) < 30 && !e.deltaMode) return;
+  wheelDone = true;
+  step(Math.sign(wheelSum));
+}, { passive: true });
 
 // На весь экран: остаются только пол и кнопка Х. Где браузер не умеет полный экран (iPhone), игра занимает всю страницу.
 const root = document.documentElement, full = $('full');

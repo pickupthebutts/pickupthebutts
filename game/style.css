@@ -3,6 +3,9 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 #stage{position:absolute;left:0;top:0;width:1672px;height:941px;transform-origin:0 0}
 .room{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity 0s .9s,visibility 0s .9s}
 .room.on{z-index:1;opacity:1;visibility:visible;transition:opacity .9s}
+.room.slide{z-index:2;opacity:1;visibility:visible;transition:none}
+.room.glide{transition:transform .36s cubic-bezier(.22,.7,.3,1)}
+.full #view,.full #view button{touch-action:none}
 .bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .butt{position:absolute;width:0;height:0;filter:drop-shadow(2px 4px 2px #2b211866);animation:come 1.8s ease-out both}
 .butt button{position:absolute;display:block;padding:14px;transform:translate(-50%,-50%) rotate(var(--a))}
@@ -41,4 +44,4 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 #rooms button[aria-pressed=true] img{border-color:var(--accent);outline:1.5px solid var(--accent)}
 #rooms button:focus-visible{outline:2px solid var(--accent)}
 @media(max-width:480px){#rooms{gap:0;padding:4px}#rooms button{width:calc((100vw - 28px)/5);max-width:78px;font-size:12px}#rooms img{width:44px;height:32px}}
-@media(prefers-reduced-motion:reduce){.room,.room.on,.butt.gone,#prize,#prize.on{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}.squashed .pic .flat{animation:none}}
+@media(prefers-reduced-motion:reduce){.room,.room.on,.room.glide,.butt.gone,#prize,#prize.on{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}.squashed .pic .flat{animation:none}}
