@@ -10,6 +10,9 @@ const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 // Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
 // Они появляются на случайном счёте в окнах CRYSTAL_RANGES, то есть после наград на 50, 100 и 150; пока идёт сбор и ускорение, комнаты не листаются.
 const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]];
+// Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
+// Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
+const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -81,7 +84,7 @@ const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт появления каждой партии кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost; // сбор кристаллов и ускорение окурков
+let quest, boost, toothQuest, packBoost; // бонусы: кристаллы и выбитые зубы (режим пачки)
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -176,15 +179,28 @@ function closest(room, e) {
 let cdone = 0;
 try { cdone = +localStorage.getItem('crystals-done') || 0; } catch {}
 const saveCrystals = () => { try { localStorage.setItem('crystals-done', cdone); } catch {} };
-// Запасной векторный кристалл: показывается, пока в assets нет crystal.png.
+let toothNext = 0;
+try { toothNext = +localStorage.getItem('teeth-next') || 0; } catch {}
+const saveTeeth = () => { try { localStorage.setItem('teeth-next', toothNext); } catch {} };
+if (!toothNext) { toothNext = Math.floor(rnd(200, 401)); saveTeeth(); }
+
+// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png и pack.png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
+const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
+const PACK_SVG = '<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="4" y="4" width="72" height="112" rx="7" fill="#f7f9fc" stroke="#1b3a6b" stroke-width="4"/><path d="M6 34H74V110C74 112 72 114 70 114H10C8 114 6 112 6 110Z" fill="#1d5fa7"/><path d="M6 34L40 46L74 34V42L40 54L6 42Z" fill="#63a8e8"/><text x="40" y="25" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#1b3a6b">Winston</text><text x="40" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="10" fill="#ffffff" letter-spacing=".8">LEGEND</text><text x="40" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="11" fill="#b7dcff" letter-spacing="1">BLUE</text><text x="40" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="11" fill="#ffffff">+20</text></svg>';
+
 const cStyle = document.createElement('style');
 cStyle.textContent = `
-.crystal{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6;animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
-.crystal img,.crystal svg{display:block;width:100%;height:100%;pointer-events:none}
+.crystal,.tooth,.pack{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
+.crystal{animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
+.tooth{animation:th-wobble 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+.pack{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
+.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg{display:block;width:100%;height:100%;pointer-events:none}
 .crystal::after{content:'';position:absolute;left:28%;top:14%;width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 20%,rgba(255,255,255,0) 65%);transform:scale(0);opacity:0;pointer-events:none;animation:cr-glint 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
-.crystal.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
+.crystal.taken,.tooth.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
+.pack.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.45);opacity:0}
 @keyframes cr-float{0%,100%{transform:translate(-50%,-50%) rotate(-4deg);filter:drop-shadow(0 0 4px rgba(150,130,255,.7))}50%{transform:translate(-50%,-54%) rotate(4deg);filter:drop-shadow(0 0 12px rgba(190,170,255,1))}}
+@keyframes th-wobble{0%,100%{transform:translate(-50%,-50%) rotate(-9deg);filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}50%{transform:translate(-50%,-53%) rotate(9deg);filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}}
 @keyframes cr-glint{0%,55%,100%{transform:scale(0) rotate(0);opacity:0}72%{transform:scale(1.5) rotate(45deg);opacity:1}}
 @keyframes cr-take{to{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
 #rooms.locked{opacity:.35;pointer-events:none}
@@ -195,13 +211,13 @@ const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;
 document.body.append(cTimer);
 const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
-const locked = () => !!(quest && quest.started || boost); // пока идёт сбор и ускорение, из комнаты не уйти
+const locked = () => !!(quest && quest.started || boost || toothQuest && toothQuest.started || packBoost); // пока идёт сбор и бонус, из комнаты не уйти
 const syncLock = () => nav.classList.toggle('locked', locked());
 
-// Каждый следующий кристалл ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
-function crystalSpots(room, len) {
+// Каждый следующий предмет ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
+function spreadSpots(room, len, n) {
   const list = [];
-  for (let i = 0; i < CRYSTALS; i++) {
+  for (let i = 0; i < n; i++) {
     let best, bestD = -1;
     for (let k = 0; k < 150; k++) {
       const x = rnd(0, W), y = rnd(0, H);
@@ -215,7 +231,7 @@ function crystalSpots(room, len) {
 }
 function spawnCrystals(room) {
   const len = buttLength() * .6, list = [];
-  for (const spot of crystalSpots(room, len)) {
+  for (const spot of spreadSpots(room, len, CRYSTALS)) {
     const el = document.createElement('button'), img = new Image(), c = { ...spot, el };
     el.type = 'button'; el.className = 'crystal';
     el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Кристалл' : 'Crystal');
@@ -250,7 +266,7 @@ function failQuest() {
   syncLock();
 }
 function checkCrystals() { // если сразу пропущено несколько порогов, кристаллы появятся один раз
-  if (quest || boost) return;
+  if (quest || boost || toothQuest || packBoost) return;
   const k = CRYSTAL_AT.filter(t => count >= t).length;
   if (k <= cdone) return;
   cdone = k;
@@ -266,6 +282,92 @@ function tickCrystals(now) {
     if (left > 0) showTimer('×' + BOOST + ' · ' + (left / 1000).toFixed(1));
     else { boost = null; cTimer.hidden = true; plan(); syncLock(); }
   }
+}
+
+function spawnTeeth(room) {
+  const len = buttLength() * .55, list = [];
+  for (const spot of spreadSpots(room, len, TEETH)) {
+    const el = document.createElement('button'), img = new Image(), t = { ...spot, el };
+    el.type = 'button'; el.className = 'tooth';
+    el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Выбитый зуб' : 'Knocked-out tooth');
+    el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len}px;height:${len}px;--d:${rnd(0, 2.4).toFixed(2)}s`;
+    img.alt = ''; img.draggable = false;
+    img.onerror = () => { el.innerHTML = TOOTH_SVG; };
+    img.src = '../assets/tooth.png';
+    el.append(img);
+    el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = () => grabTooth(t); else grabTooth(t); } };
+    el.onclick = e => { if (!e.detail) grabTooth(t); };
+    room.el.append(el); list.push(t);
+  }
+  if (list.length) toothQuest = { room, list, left: list.length, started: 0 };
+}
+function grabTooth(t) {
+  if (!toothQuest || t.taken) return;
+  t.taken = true;
+  t.el.classList.add('taken');
+  setTimeout(() => t.el.remove(), 400);
+  if (!toothQuest.started) { toothQuest.started = Date.now(); syncLock(); }
+  if (--toothQuest.left > 0) return;
+  const room = toothQuest.room;
+  toothQuest = null;
+  packBoost = { until: Date.now() + PACK_TIME };
+  addPack(room);
+  plan();
+  syncLock();
+}
+function failToothQuest() {
+  if (!toothQuest) return;
+  for (const t of toothQuest.list) if (!t.taken) { t.taken = true; t.el.classList.add('taken'); setTimeout(() => t.el.remove(), 400); }
+  toothQuest = null;
+  cTimer.hidden = true;
+  syncLock();
+}
+function checkTeeth() {
+  if (quest || boost || toothQuest || packBoost) return;
+  if (count < toothNext) return;
+  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count)) return; // не пересекаем с наградой
+  toothNext = count + Math.floor(rnd(TOOTH_MIN_GAP, TOOTH_MAX_GAP + 1));
+  saveTeeth();
+  spawnTeeth(ROOMS[current]);
+}
+function tickTeeth(now) {
+  if (toothQuest && toothQuest.started) {
+    const left = toothQuest.started + TOOTH_TIME - now;
+    if (left <= 0) failToothQuest(); else showTimer('🦷 ' + (left / 1000).toFixed(1));
+  } else if (packBoost) {
+    const left = packBoost.until - now;
+    if (left > 0) showTimer('×' + PACK_SPEED + ' · ' + (left / 1000).toFixed(1));
+    else { packBoost = null; cTimer.hidden = true; plan(); syncLock(); }
+  }
+}
+function addPack(room) {
+  const len = buttLength() * .95;
+  const spot = findSpot(room, len);
+  if (!spot) return;
+  const el = document.createElement('button'), img = new Image();
+  el.type = 'button'; el.className = 'pack';
+  el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Пачка Winston Legend Blue (+20)' : 'Winston Legend Blue pack (+20)');
+  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len * .67}px;height:${len}px;--a:${rnd(-.45, .45).toFixed(2)}rad`;
+  img.alt = ''; img.draggable = false;
+  img.onerror = () => { el.innerHTML = PACK_SVG; };
+  img.src = '../assets/pack.png';
+  el.append(img);
+  let taken = false;
+  const take = () => {
+    if (taken) return;
+    taken = true;
+    el.classList.add('taken');
+    rustle();
+    const prev = count;
+    setCount(count + PACK_VALUE);
+    congratulate(prev);
+    const id = Object.keys(ROOMS).find(k => ROOMS[k] === room);
+    for (let i = 0; i < PACK_VALUE; i++) document.dispatchEvent(new CustomEvent('butt', { detail: id }));
+    setTimeout(() => el.remove(), 300);
+  };
+  el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
+  el.onclick = e => { if (!e.detail) take(); };
+  room.el.append(el);
 }
 
 function add(room) {
@@ -287,9 +389,11 @@ function add(room) {
     btn.disabled = true;
     el.classList.add('squashed');
     rustle();
+    const prev = count;
     setCount(count + 1);
-    congratulate();
+    congratulate(prev);
     checkCrystals();
+    checkTeeth();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -321,17 +425,18 @@ function preparePrize() { // картинки следующей награды 
   if (nextRank) rankImage.src = `../assets/rank-${nextRank[1]}.webp`;
   if (next) prizeImage.src = `../assets/award-${next[1]}.webp`;
 }
-function congratulate() {
-  const award = AWARDS.find(a => a[0] === count), rank = RANKS.find(r => r[0] === count);
+function congratulate(prev = count - 1) {
+  const award = AWARDS.filter(a => a[0] > prev && a[0] <= count).at(-1);
+  const rank = RANKS.filter(r => r[0] > prev && r[0] <= count).at(-1);
   if (!award && !rank) return;
   const text = document.createElement('div'), line = (tag, s) => { const e = document.createElement(tag); e.textContent = s; text.append(e); };
-  if (award) { line('span', I18N.t('award') + ' ' + count); line('b', award[2][I18N.lang]); }
+  if (award) { line('span', I18N.t('award') + ' ' + award[0]); line('b', award[2][I18N.lang]); }
   if (rank) {
     line(award ? 'span' : 'b', I18N.t('newRank') + ' ' + rank[2][I18N.lang]);
     rankImage.src = `../assets/rank-${rank[1]}.webp`;
     if (award) { text.lastChild.className = 'with'; text.lastChild.prepend(rankImage); }
   }
-  if (!window.signedIn && count === AWARDS[0][0]) line('span', I18N.t('keep'));
+  if (!window.signedIn && prev < AWARDS[0][0] && count >= AWARDS[0][0]) line('span', I18N.t('keep'));
   const box = $('prize');
   if (award) prizeImage.src = `../assets/award-${award[1]}.webp`;
   box.replaceChildren(award ? prizeImage : rankImage, text);
@@ -402,12 +507,13 @@ function start(room) {
 }
 
 // Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
-// Во время ускорения кристаллами ожидание короче в BOOST раз.
-const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT) / (boost ? BOOST : 1); };
+// Во время ускорения кристаллами ожидание короче в BOOST раз, в режиме пачки — в PACK_SPEED раз.
+const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT) / (boost ? BOOST : packBoost ? PACK_SPEED : 1); };
 function tick() {
   if (document.hidden) return;
   const now = Date.now(), left = due - now;
   tickCrystals(now);
+  tickTeeth(now);
   for (const r of Object.values(ROOMS)) { // в закрытых комнатах окурки приходят незаметно, по одному
     if (!r.away || r === ROOMS[current] || now < r.away.at) continue;
     add(r);
@@ -417,14 +523,14 @@ function tick() {
     if (!r.seen || r.butts.length) { r.empty = 0; continue; }
     if (!r.empty) r.empty = now + rnd(MIN_EMPTY, MAX_EMPTY);
     else if (now >= r.empty || r.empty - now > MAX_EMPTY) {
-      add(r);
+      if (packBoost && r === ROOMS[current]) addPack(r); else add(r);
       r.empty = 0;
       if (r === ROOMS[current]) return plan();
     }
   }
-  if (!ROOMS[current].seen || !ROOMS[current].butts.length || (left > 0 && left <= MAX_WAIT)) return;
+  if (!ROOMS[current].seen || (!ROOMS[current].butts.length && !packBoost) || (left > 0 && left <= MAX_WAIT)) return;
   plan();
-  add(ROOMS[current]);
+  if (packBoost) addPack(ROOMS[current]); else add(ROOMS[current]);
 }
 
 function refit(room) {
@@ -443,6 +549,7 @@ function choose(id) {
   if (id === current) return;
   if (locked()) return;
   if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
+  if (toothQuest && ROOMS[id] !== toothQuest.room) failToothQuest(); // не успели начать — зубы исчезают
   const prev = ROOMS[current];
   if (prev?.seen) prev.away = { left: Math.floor(rnd(AWAY_MIN, AWAY_MAX + 1)), at: Date.now() + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX) };
   current = id;
