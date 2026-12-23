@@ -3,6 +3,10 @@
 const START = 4, MAX = 20, MIN_WAIT = 4000, MAX_WAIT = 9000;
 // Убранная дочиста комната пустует не дольше 1–8 секунд, даже если открыта другая.
 const MIN_EMPTY = 1000, MAX_EMPTY = 7850; // запас на шаг проверки
+// Новая комната при первом открытии получает 6–12 окурков (самая первая в сессии — START).
+const FIRST_MIN = 6, FIRST_MAX = 12;
+// Пока комната закрыта, в ней незаметно появляется 2–4 окурка с паузами 3–12 секунд.
+const AWAY_MIN = 2, AWAY_MAX = 4, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -285,10 +289,13 @@ function rustle() {
 for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); });
 
 // Первые окурки ложатся, как только загрузились первые картинки.
+// Самая первая комната в сессии получает START, остальные при первом открытии — от FIRST_MIN до FIRST_MAX.
 function start(room) {
   if (room.seen || Object.keys(pics).length < START) return;
+  const first = !Object.values(ROOMS).some(r => r.seen);
   room.seen = true;
-  for (let i = 0; i < START; i++) add(room);
+  const n = first ? START : Math.floor(rnd(FIRST_MIN, FIRST_MAX + 1));
+  for (let i = 0; i < n; i++) add(room);
   if (!due) plan();
 }
 
@@ -297,6 +304,11 @@ const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
 function tick() {
   if (document.hidden) return;
   const now = Date.now(), left = due - now;
+  for (const r of Object.values(ROOMS)) { // в закрытых комнатах окурки приходят незаметно, по одному
+    if (!r.away || r === ROOMS[current] || now < r.away.at) continue;
+    add(r);
+    if (--r.away.left > 0) r.away.at = now + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX); else r.away = null;
+  }
   for (const r of Object.values(ROOMS)) {
     if (!r.seen || r.butts.length) { r.empty = 0; continue; }
     if (!r.empty) r.empty = now + rnd(MIN_EMPTY, MAX_EMPTY);
@@ -325,12 +337,17 @@ function refit(room) {
 
 function choose(id) {
   if (id === current) return;
+  const prev = ROOMS[current];
+  if (prev?.seen) prev.away = { left: Math.floor(rnd(AWAY_MIN, AWAY_MAX + 1)), at: Date.now() + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX) };
   current = id;
   for (const [k, r] of Object.entries(ROOMS)) {
     r.el.classList.toggle('on', k === id);
     r.btn.setAttribute('aria-pressed', k === id);
   }
-  start(ROOMS[id]);
+  const room = ROOMS[id];
+  while (room.away && room.away.left > 0) { add(room); room.away.left--; } // недобранное ложится сразу при входе
+  room.away = null;
+  start(room);
 }
 
 I18N.onChange(translate);
