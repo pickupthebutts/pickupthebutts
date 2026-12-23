@@ -24,11 +24,11 @@ const RANKS = [
   [50, { ru: 'Тяпка', en: 'Tyapka' }],
   [100, { ru: 'Ляпка', en: 'Lyapka' }],
   [300, { ru: 'Фаска', en: 'Faska' }],
-  [600, { ru: 'Втулка', en: 'Vtulka' }],
-  [1000, { ru: 'Шпонка', en: 'Shponka' }],
-  [2000, { ru: 'Заглушка', en: 'Zaglushka' }],
-  [3500, { ru: 'Муфта', en: 'Mufta' }],
-  [5000, { ru: 'Лебёдка', en: 'Lebyodka' }],
-  [10000, { ru: 'Дрезина', en: 'Drezina' }],
+  [600, { ru: 'Хапка', en: 'Khapka' }],
+  [1000, { ru: 'Пятка', en: 'Pyatka' }],
+  [2000, { ru: 'Бычок', en: 'Bychok' }],
+  [3500, { ru: 'Чинарик', en: 'Chinarik' }],
+  [5000, { ru: 'Козья ножка', en: 'Kozya Nozhka' }],
+  [10000, { ru: 'Чиновник', en: 'Chinovnik' }],
 ];
 const rankOf = n => RANKS.filter(r => r[0] <= n).pop();
