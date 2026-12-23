@@ -399,7 +399,8 @@ function spawnRoach(room) {
   img.onerror = () => { el.innerHTML = ROACH_SVG; };
   img.src = '../assets/roach.png';
   el.append(img);
-  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: Date.now() + ROACH_TIME, last: performance.now(), speed: 920 };
+  const now = Date.now();
+  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(80, 260), last: performance.now(), speed: 9200 };
   const hit = () => {
     if (!roach) return;
     rustle();
@@ -407,7 +408,7 @@ function spawnRoach(room) {
     setTimeout(() => el.classList.remove('hit'), 140);
     addPile(room);
     const next = roachTarget(room, len);
-    r.tx = next.x; r.ty = next.y;
+    r.tx = next.x; r.ty = next.y; r.turnAt = Date.now() + rnd(80, 260);
   };
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = hit; else hit(); } };
   el.onclick = e => { if (!e.detail) hit(); };
@@ -418,14 +419,20 @@ function spawnRoach(room) {
 }
 function stepRoach(ts) {
   if (!roach) return;
-  const dt = Math.min(.05, (ts - roach.last) / 1000);
+  const dt = Math.min(.05, (ts - roach.last) / 1000), now = Date.now();
   roach.last = ts;
-  const dx = roach.tx - roach.x, dy = roach.ty - roach.y, dist = Math.hypot(dx, dy);
-  if (dist < 28) {
+  if (now >= roach.turnAt) {
     const next = roachTarget(roach.room, roach.len);
     roach.tx = next.x; roach.ty = next.y;
+    roach.turnAt = now + rnd(80, 260);
+  }
+  const dx = roach.tx - roach.x, dy = roach.ty - roach.y, dist = Math.hypot(dx, dy), step = roach.speed * dt;
+  if (dist <= step) {
+    roach.x = roach.tx; roach.y = roach.ty;
+    const next = roachTarget(roach.room, roach.len);
+    roach.tx = next.x; roach.ty = next.y;
+    roach.turnAt = now + rnd(80, 260);
   } else {
-    const step = roach.speed * dt;
     roach.x += dx / dist * step;
     roach.y += dy / dist * step;
     roach.a = Math.atan2(dy, dx);
