@@ -8,8 +8,8 @@ const FIRST_MIN = 3, FIRST_MAX = 6;
 // Пока комната закрыта, в ней незаметно появляется 1–2 окурка с паузами 3–12 секунд.
 const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 // Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
-// Они появляются CRYSTAL_TIMES раз за игру на случайных счётах от 30 до 300; пока идёт сбор и ускорение, комнаты не листаются.
-const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_TIMES = 3;
+// Они появляются после 50, 100 и 150 окурков (CRYSTAL_AT); пока идёт сбор и ускорение, комнаты не листаются.
+const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_AT = [50, 100, 150];
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -171,14 +171,10 @@ function closest(room, e) {
   return room.butts.map(o => [far(o), o]).sort((a, b) => a[0] - b[0])[0]?.[1];
 }
 
-// Кристаллы: три появления за игру на случайных счётах от 30 до 300, порог хранится в памяти браузера.
-const cplan = (() => {
-  try { const s = JSON.parse(localStorage.getItem('crystals')); if (s && Array.isArray(s.t) && s.t.length === CRYSTAL_TIMES && s.done >= 0) return s; } catch {}
-  const t = new Set();
-  while (t.size < CRYSTAL_TIMES) t.add(Math.floor(rnd(30, 301)));
-  return { t: [...t].sort((a, b) => a - b), done: 0 };
-})();
-const saveCrystals = () => { try { localStorage.setItem('crystals', JSON.stringify(cplan)); } catch {} };
+// Кристаллы появляются после 50, 100 и 150 окурков; сколько появлений уже было, хранится в памяти браузера.
+let cdone = 0;
+try { cdone = +localStorage.getItem('crystals-done') || 0; } catch {}
+const saveCrystals = () => { try { localStorage.setItem('crystals-done', cdone); } catch {} };
 // Запасной векторный кристалл: показывается, пока в assets нет crystal.png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const cStyle = document.createElement('style');
@@ -201,15 +197,24 @@ const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
 const locked = () => !!(quest && quest.started || boost); // пока идёт сбор и ускорение, из комнаты не уйти
 const syncLock = () => nav.classList.toggle('locked', locked());
 
+// Каждый следующий кристалл ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
+function crystalSpots(room, len) {
+  const list = [];
+  for (let i = 0; i < CRYSTALS; i++) {
+    let best, bestD = -1;
+    for (let k = 0; k < 150; k++) {
+      const x = rnd(0, W), y = rnd(0, H);
+      if (!fits(room, x, y, 0, len, null, 12)) continue;
+      const d = Math.min(Infinity, ...list.map(c => Math.hypot(c.x - x, c.y - y)));
+      if (d > bestD) { best = { x, y }; bestD = d; }
+    }
+    if (best) list.push(best);
+  }
+  return list;
+}
 function spawnCrystals(room) {
   const len = buttLength() * .6, list = [];
-  for (let i = 0; i < CRYSTALS; i++) {
-    let spot;
-    for (let k = 0; k < 400 && !spot; k++) {
-      const x = rnd(0, W), y = rnd(0, H);
-      if (fits(room, x, y, 0, len, null, 12) && list.every(c => Math.hypot(c.x - x, c.y - y) > len * 1.4)) spot = { x, y };
-    }
-    if (!spot) continue;
+  for (const spot of crystalSpots(room, len)) {
     const el = document.createElement('button'), img = new Image(), c = { ...spot, el };
     el.type = 'button'; el.className = 'crystal';
     el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Кристалл' : 'Crystal');
@@ -243,9 +248,11 @@ function failQuest() {
   cTimer.hidden = true;
   syncLock();
 }
-function checkCrystals() {
-  if (quest || boost || cplan.done >= cplan.t.length || count < cplan.t[cplan.done]) return;
-  cplan.done++;
+function checkCrystals() { // если сразу пропущено несколько порогов, кристаллы появятся один раз
+  if (quest || boost) return;
+  const k = CRYSTAL_AT.filter(t => count >= t).length;
+  if (k <= cdone) return;
+  cdone = k;
   saveCrystals();
   spawnCrystals(ROOMS[current]);
 }
