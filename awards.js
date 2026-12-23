@@ -48,6 +48,7 @@ const AWARDS = [
   [17000, 'chimes', { ru: 'Кремлёвские куранты', en: 'Kremlin chimes' }],
   [18000, 'tattoo', { ru: 'Хэндпоук-тату Big Diks 4ever', en: 'Big Diks 4ever hand-poke tattoo' }],
   [19000, 'robot', { ru: 'Пьяный робот', en: 'Drunk robot' }],
+  [19999, 'burger', { ru: 'Бургер с рыльцем', en: 'Pig snout burger' }],
 ];
 const RANKS = [
   [50, 'tyapka', { ru: 'Тяпка', en: 'Tyapka' }],

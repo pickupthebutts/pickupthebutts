@@ -1,9 +1,10 @@
 'use strict';
-// Темп: 4 окурка на старте, дальше по одному каждые 4–9 секунд.
-const START = 4, MIN_WAIT = 4000, MAX_WAIT = 9000;
+// Темп: 4 окурка на старте, дальше по одному каждые 4–9 секунд, пока в комнате не наберётся 20.
+const START = 4, MAX = 20, MIN_WAIT = 4000, MAX_WAIT = 9000;
 // Убранная дочиста комната пустует не дольше 3–5 секунд, даже если открыта другая.
 const MIN_EMPTY = 3000, MAX_EMPTY = 4850; // запас на шаг проверки
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
+const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
 
 // blocks — мебель, куда окурки не попадают: [x0, y0, x1, y1] в системе bw × bh.
@@ -101,7 +102,7 @@ function layout() {
 
 const spine = (x, y, a, len) => [-.5, -.25, 0, .25, .5].map(t => [x + Math.cos(a) * len * t, y + Math.sin(a) * len * t]);
 
-function fits(room, x, y, a, len, self) {
+function fits(room, x, y, a, len, self, gap = GAPS.at(-1)) {
   const pad = 20 / scale, ui = [$('count'), $('full'), nav].map(e => e.getBoundingClientRect());
   const pts = spine(x, y, a, len);
   for (const [px, py] of pts) {
@@ -110,13 +111,13 @@ function fits(room, x, y, a, len, self) {
     if (ui.some(r => sx > r.left - 22 && sx < r.right + 22 && sy > r.top - topY - 22 && sy < r.bottom - topY + 22)) return false;
     if (room.blocks.some(b => px > b[0] - pad && px < b[2] + pad && py > b[1] - pad && py < b[3] + pad)) return false;
   }
-  return room.butts.every(o => o === self || spine(o.x, o.y, o.a, o.len).every(p => pts.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > pad * 2)));
+  return room.butts.every(o => o === self || spine(o.x, o.y, o.a, o.len).every(p => pts.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > gap / scale)));
 }
 
 function findSpot(room, len, self) {
-  for (let i = 0; i < 400; i++) {
+  for (const gap of GAPS) for (let i = 0; i < 400; i++) {
     const x = rnd(0, W), y = rnd(0, H), a = rnd(0, Math.PI * 2);
-    if (fits(room, x, y, a, len, self)) return { x, y, a };
+    if (fits(room, x, y, a, len, self, gap)) return { x, y, a };
   }
 }
 
@@ -155,7 +156,15 @@ function place(b) {
   b.btn.style.height = b.len * b.type[2] / b.type[1] + 24 / scale + 'px';
 }
 
+// Поля нажатия у соседей перекрываются: убираем тот окурок, который ближе к пальцу.
+function closest(room, e) {
+  const top = view.getBoundingClientRect().top;
+  const far = o => Math.min(...spine(o.x, o.y, o.a, o.len).map(p => { const [x, y] = toScreen(...p); return Math.hypot(x - e.clientX, y + top - e.clientY); }));
+  return room.butts.map(o => [far(o), o]).sort((a, b) => a[0] - b[0])[0]?.[1];
+}
+
 function add(room) {
+  if (room.butts.length >= MAX) return;
   const type = nextType();
   if (!type) return;
   const len = buttLength() * type[1] / 450 * rnd(.93, 1.07);
@@ -180,8 +189,9 @@ function add(room) {
     setTimeout(() => el.remove(), HOLD + 1100);
   };
   // На весь экран ждём отпускания пальца: нажатие может оказаться началом листания.
-  btn.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = squash; else squash(); } };
-  btn.onclick = e => { if (!e.detail || !swiped) squash(); }; // клавиатура и программы чтения с экрана
+  btn.onpointerdown = e => { if (e.button === 0) { const hit = closest(room, e) || b; if (isFull() && !drag) tapped = hit.squash; else hit.squash(); } };
+  b.squash = squash;
+  btn.onclick = e => { if (!e.detail) squash(); }; // клавиатура и программы чтения с экрана
   el.append(btn); room.el.append(el); room.butts.push(b); label(b); place(b);
 }
 
