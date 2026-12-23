@@ -88,7 +88,7 @@ const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт первых трёх появлений кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost, peephole, toothQuest, packBoost, roach; // бонусы: кристаллы, глазок, выбитые зубы (режим пачки), таракан
+let quest, boost, peephole, toothQuest, packBoost, roach, warnPack; // бонусы и коллекционная пачка
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -207,6 +207,30 @@ try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
 const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
+// Коллекционные пачки с предупреждениями: 17 штук, каждая появляется случайно один раз за игру (до 20 000 окурков).
+let packsGot = [], packsPlan = [];
+try {
+  packsGot = JSON.parse(localStorage.getItem('packs-got') || '[]');
+  packsPlan = JSON.parse(localStorage.getItem('packs-plan') || '[]');
+} catch {}
+const savePacks = () => {
+  try {
+    localStorage.setItem('packs-got', JSON.stringify(packsGot));
+    localStorage.setItem('packs-plan', JSON.stringify(packsPlan));
+  } catch {}
+};
+if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
+  const ids = PACKS.map(p => p[0]);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const step = (19500 - 150) / ids.length;
+  packsPlan = ids.map((id, i) => {
+    let at = Math.floor(rnd(150 + i * step, 150 + (i + 1) * step));
+    while (AWARDS.some(a => a[0] === at) || RANKS.some(r => r[0] === at)) at += 3;
+    return [id, at];
+  });
+  savePacks();
+}
+
 // Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp/png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
@@ -217,13 +241,15 @@ const PEEPHOLE_SVG = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid
 
 const cStyle = document.createElement('style');
 cStyle.textContent = `
-.crystal,.tooth,.pack,.roach,.pile{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
+.crystal,.tooth,.pack,.roach,.pile,.wpack{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
 .crystal{animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
 .tooth{animation:th-wobble 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
-.pack,.pile{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
+.pack,.pile,.wpack{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
+.wpack{z-index:6}
+.wpack.fly{position:fixed;z-index:70;pointer-events:none;transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s ease-in,opacity .65s ease-in}
 .roach{z-index:7;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
 .roach.hit{filter:drop-shadow(0 0 12px rgba(255,210,90,.95))}
-.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg,.roach img,.roach svg,.pile img,.pile svg{display:block;width:100%;height:100%;pointer-events:none}
+.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg,.roach img,.roach svg,.pile img,.pile svg,.wpack img{display:block;width:100%;height:100%;pointer-events:none}
 .crystal::after{content:'';position:absolute;left:28%;top:14%;width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 20%,rgba(255,255,255,0) 65%);transform:scale(0);opacity:0;pointer-events:none;animation:cr-glint 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
 .crystal.taken,.tooth.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
 .pack.taken,.pile.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.45);opacity:0}
@@ -566,6 +592,59 @@ function addPile(room) {
   room.el.append(el);
 }
 
+// Коллекционные пачки с предупреждениями: появляются по одной и при тапе улетают в коллекцию.
+function spawnWarnPack(room, id) {
+  const entry = PACKS.find(p => p[0] === id);
+  if (!entry) return;
+  const len = buttLength() * 1.02;
+  const spot = findSpot(room, len);
+  if (!spot) return;
+  const el = document.createElement('button'), img = new Image();
+  el.type = 'button'; el.className = 'wpack';
+  el.setAttribute('aria-label', entry[1][I18N.lang]);
+  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len * .69}px;height:${len}px;--a:${rnd(-.35, .35).toFixed(2)}rad`;
+  img.alt = ''; img.draggable = false;
+  img.onerror = () => { img.onerror = null; img.src = packSvgUrl(entry[1][I18N.lang]); };
+  img.src = `../assets/pack-${id}.webp`;
+  el.append(img);
+  let taken = false;
+  const collect = () => {
+    if (taken) return;
+    taken = true;
+    warnPack = null;
+    if (!packsGot.includes(id)) { packsGot.push(id); savePacks(); }
+    document.dispatchEvent(new CustomEvent('pack', { detail: id }));
+    rustle();
+    const r = el.getBoundingClientRect();
+    const target = $('account')?.getBoundingClientRect();
+    const tx = target && target.width ? target.left + target.width / 2 : vw - 36;
+    const ty = target && target.height ? target.top + target.height / 2 : 24;
+    el.classList.add('fly');
+    el.style.left = r.left + r.width / 2 + 'px';
+    el.style.top = r.top + r.height / 2 + 'px';
+    el.style.width = r.width + 'px';
+    el.style.height = r.height + 'px';
+    document.body.append(el);
+    requestAnimationFrame(() => {
+      el.style.left = tx + 'px';
+      el.style.top = ty + 'px';
+      el.style.transform = 'translate(-50%,-50%) scale(.22) rotate(12deg)';
+      el.style.opacity = '0';
+    });
+    setTimeout(() => el.remove(), 700);
+  };
+  el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = collect; else collect(); } };
+  el.onclick = e => { if (!e.detail) collect(); };
+  room.el.append(el);
+  warnPack = { id, room, el };
+}
+function checkWarnPacks() {
+  if (warnPack || quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (typeof PACKS === 'undefined' || !packsPlan.length) return;
+  const next = packsPlan.find(([id, at]) => !packsGot.includes(id) && count >= at);
+  if (next) spawnWarnPack(ROOMS[current], next[0]);
+}
+
 function add(room) {
   if (room.butts.length >= MAX) return;
   const type = nextType();
@@ -591,6 +670,7 @@ function add(room) {
     checkCrystals();
     checkTeeth();
     checkRoach();
+    checkWarnPacks();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -773,6 +853,7 @@ function choose(id) {
   if (locked()) return;
   if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
   if (toothQuest && ROOMS[id] !== toothQuest.room) failToothQuest(); // не успели начать — зубы исчезают
+  if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack = null; } // недобранная пачка появится снова
   const prev = ROOMS[current];
   if (prev?.seen) prev.away = { left: Math.floor(rnd(AWAY_MIN, AWAY_MAX + 1)), at: Date.now() + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX) };
   current = id;
@@ -784,6 +865,7 @@ function choose(id) {
   while (room.away && room.away.left > 0) { add(room); room.away.left--; } // недобранное ложится сразу при входе
   room.away = null;
   start(room);
+  checkWarnPacks();
 }
 
 I18N.onChange(translate);

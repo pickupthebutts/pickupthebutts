@@ -62,4 +62,37 @@ const RANKS = [
   [10000, 'chinovnik', { ru: 'Чиновник', en: 'Chinovnik' }],
   [20000, 'daddy', { ru: 'Дэдди', en: 'Daddy' }],
 ];
+const PACKS = [
+  ['throat', { ru: 'Рак горла', en: 'Throat cancer' }],
+  ['emphysema', { ru: 'Эмфизема', en: 'Emphysema' }],
+  ['periodontitis', { ru: 'Пародонтоз', en: 'Periodontitis' }],
+  ['impotence', { ru: 'Импотенция', en: 'Impotence' }],
+  ['amputation', { ru: 'Ампутация', en: 'Amputation' }],
+  ['stillbirth', { ru: 'Мертворождение', en: 'Stillbirth' }],
+  ['premature', { ru: 'Недоношенность', en: 'Premature birth' }],
+  ['addiction', { ru: 'Зависимость', en: 'Addiction' }],
+  ['aging', { ru: 'Преждевременное старение', en: 'Premature aging' }],
+  ['suffering', { ru: 'Страдание', en: 'Suffering' }],
+  ['danger', { ru: 'Опасность', en: 'Danger' }],
+  ['selfdestruction', { ru: 'Самоуничтожение', en: 'Self-destruction' }],
+  ['heartattack', { ru: 'Инфаркт', en: 'Heart attack' }],
+  ['stroke', { ru: 'Инсульт', en: 'Stroke' }],
+  ['lungcancer', { ru: 'Рак лёгких', en: 'Lung cancer' }],
+  ['copd', { ru: 'Хроническая болезнь лёгких', en: 'Chronic lung disease' }],
+  ['infertility', { ru: 'Бесплодие', en: 'Infertility' }],
+];
 const rankOf = n => RANKS.filter(r => r[0] <= n).pop();
+
+// Запасная векторная картинка пачки с предупреждением, пока в assets нет pack-<id>.webp.
+function packSvgUrl(title) {
+  const words = title.toUpperCase().split(/\s+/), lines = [];
+  for (const w of words) {
+    if (!lines.length || (lines.at(-1) + ' ' + w).length > 13) lines.push(w);
+    else lines[lines.length - 1] += ' ' + w;
+  }
+  const size = lines.some(l => l.length > 12) ? 7.2 : lines.length > 2 ? 8.2 : 9.4;
+  const startY = 82 - (lines.length - 1) * (size * .62);
+  const text = lines.map((l, i) => `<text x="45" y="${(startY + i * size * 1.24).toFixed(1)}" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="${size}" fill="#111">${l}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 130"><rect x="3" y="3" width="84" height="124" rx="7" fill="#ece6d8" stroke="#2e2923" stroke-width="3"/><path d="M5 34H85" stroke="#2e2923" stroke-width="2"/><rect x="10" y="10" width="70" height="17" rx="3" fill="#2e2923"/><text x="45" y="22" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="9" fill="#f6f0e3" letter-spacing="1.4">BUTTS</text><rect x="10" y="42" width="70" height="76" rx="2" fill="#fff" stroke="#111" stroke-width="4"/><rect x="16" y="48" width="58" height="13" fill="#111"/><text x="45" y="57.5" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="7" fill="#fff" letter-spacing=".7">КУРЕНИЕ УБИВАЕТ</text>${text}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}

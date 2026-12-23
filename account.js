@@ -107,9 +107,28 @@ async function start() {
     $('guest').hidden = !!user || !ready; $('member').hidden = !user; $('logout').disabled = !ready;
     if (!user) return;
     $('who').textContent = user.displayName || user.email || '';
+    drawPacks();
     drawAwards(total());
     $('total').textContent = total().toLocaleString(I18N.lang);
     for (const r of ROOMS) $('n-' + r).textContent = ((own[r] || 0) + Object.values(others).reduce((s, o) => s + (o[r] || 0), 0)).toLocaleString(I18N.lang);
+  }
+  function drawPacks() {
+    const box = $('packs');
+    if (!box || typeof PACKS === 'undefined') return;
+    const lang = I18N.lang;
+    const got = new Set(recall('packs-got') || []);
+    $('got-packs').textContent = `${got.size} / ${PACKS.length}`;
+    box.replaceChildren(...PACKS.map(([id, name]) => {
+      const li = document.createElement('li'), img = new Image(), b = document.createElement('b');
+      const has = got.has(id);
+      img.alt = ''; img.loading = 'lazy';
+      img.onerror = () => { img.onerror = null; img.src = packSvgUrl(name[lang]); };
+      img.src = new URL(`./assets/pack-${id}.webp`, import.meta.url).href;
+      li.classList.toggle('locked', !has);
+      b.textContent = has ? name[lang] : '?';
+      li.append(img, b);
+      return li;
+    }));
   }
   function drawAwards(n) {
     const rank = rankOf(n), next = RANKS.find(r => r[0] > n), lang = I18N.lang;
