@@ -17,6 +17,30 @@ const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
 // Поймай таракана: раз в 250–300 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
 const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 250, ROACH_MAX_GAP = 300;
+// Находки на Асфальте: 19 объектов, равномерно от 30–100 до ~19 950 с шагом ±⅓ (700–1 400 окурков).
+// Если уйти с Асфальта, не нажав на находку, она пропадает с пола и уходит в конец очереди — всплывёт позже.
+const FIND_GAP_MIN = 700, FIND_GAP_MAX = 1400;
+const ASPHALT_FINDS = [
+  ['beer-can', 100, '🥫', { ru: 'Пустая банка из-под пива', en: 'Empty beer can' }],
+  ['nose', 2, '👃', { ru: 'Человеческий нос', en: 'Human nose' }],
+  ['condom', 30, '🎈', { ru: 'Растянутый презерватив', en: 'Stretched condom' }],
+  ['sparrow', -20, '🐦', { ru: 'Воробей на спине', en: 'Sparrow on its back' }],
+  ['glove', 300, '🧤', { ru: 'Старая рваная перчатка', en: 'Old torn glove' }],
+  ['gum', -5, '🫧', { ru: 'Жёваная розовая жвачка', en: 'Chewed pink gum' }],
+  ['ziplock', 200, '📦', { ru: 'Зиплок с мукой (блок Marlboro Red)', en: 'Ziplock of flour (Marlboro Red carton)' }],
+  ['ticket', 100, '✈️', { ru: 'Авиабилет в Геленджик', en: 'Flight ticket to Gelendzhik' }],
+  ['finger', -75, '☝️', { ru: 'Человеческий палец', en: 'Human finger' }],
+  ['ring', -100, '💍', { ru: 'Обручальное золотое кольцо', en: 'Gold wedding ring' }],
+  ['pacifier', 25, '🍼', { ru: 'Соска', en: 'Pacifier' }],
+  ['stalin-stamp', 67, '📮', { ru: 'Марка со Сталиным', en: 'Stalin postage stamp' }],
+  ['dollar-chain', -100, '💲', { ru: 'Серебряная цепочка со знаком доллара в стразах', en: 'Rhinestone dollar silver chain' }],
+  ['cigar', 500, '🚬', { ru: 'Окурок сигары', en: 'Cigar stub' }],
+  ['potato', 25, '🥔', { ru: 'Картофелина в мундире', en: 'Jacket potato' }],
+  ['straw', -25, '🥤', { ru: 'Трубочка от лимонада', en: 'Lemonade straw' }],
+  ['eye', -3, '👁️', { ru: 'Человеческий глаз в глазнице', en: 'Human eye in socket' }],
+  ['goldfish', 50, '🐠', { ru: 'Золотая рыбка', en: 'Goldfish' }],
+  ['mendeleev', 40, '🖼️', { ru: 'Портрет Менделеева', en: 'Portrait of Mendeleev' }],
+];
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -88,7 +112,7 @@ const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт первых трёх появлений кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost, peephole, toothQuest, packBoost, roach, warnPack; // бонусы и коллекционная пачка
+let quest, boost, peephole, toothQuest, packBoost, roach, warnPack, asphaltFind; // бонусы, коллекционная пачка и находка на Асфальте
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -235,6 +259,29 @@ if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
   savePacks();
 }
 
+// Находки на Асфальте: перемешанная очередь недобранных находок и порог следующей.
+let findsLeft = null, findNext = 0;
+try {
+  findsLeft = JSON.parse(localStorage.getItem('asphalt-finds-left'));
+  findNext = +localStorage.getItem('asphalt-finds-next') || 0;
+} catch {}
+const saveFinds = () => {
+  try {
+    localStorage.setItem('asphalt-finds-left', JSON.stringify(findsLeft));
+    localStorage.setItem('asphalt-finds-next', findNext);
+  } catch {}
+};
+if (!Array.isArray(findsLeft)) {
+  findsLeft = ASPHALT_FINDS.map(f => f[0]);
+  for (let i = findsLeft.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [findsLeft[i], findsLeft[j]] = [findsLeft[j], findsLeft[i]]; }
+  findNext = Math.floor(rnd(30, 101));
+  saveFinds();
+}
+function findSvgUrl(icon) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f6f0e3" stroke="#2e2923" stroke-width="4"/><text x="50" y="66" text-anchor="middle" font-size="48">${icon}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
 // Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp/png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
@@ -245,15 +292,20 @@ const PEEPHOLE_SVG = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid
 
 const cStyle = document.createElement('style');
 cStyle.textContent = `
-.crystal,.tooth,.pack,.roach,.pile,.wpack{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
+.crystal,.tooth,.pack,.roach,.pile,.wpack,.afind{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
 .crystal{animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
 .tooth{animation:th-wobble 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
-.pack,.pile,.wpack{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
-.wpack{z-index:6}
+.pack,.pile,.wpack,.afind{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
+.wpack,.afind{z-index:6}
+.afind.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.4);opacity:0}
+.find-pop{position:fixed;z-index:75;transform:translate(-50%,-50%);padding:6px 14px;border-radius:999px;font:600 15px/1.2 Onest,system-ui,sans-serif;color:#fff;pointer-events:none;white-space:nowrap;animation:find-up 1.5s ease-out forwards}
+.find-pop.plus{background:#2d6a4f}
+.find-pop.minus{background:#9b2226}
+@keyframes find-up{0%{opacity:0;transform:translate(-50%,-20%)}15%{opacity:1;transform:translate(-50%,-60%)}80%{opacity:1;transform:translate(-50%,-110%)}100%{opacity:0;transform:translate(-50%,-150%)}}
 .wpack.fly{position:fixed;z-index:70;pointer-events:none;transition:left .65s cubic-bezier(.2,.8,.2,1),top .65s cubic-bezier(.2,.8,.2,1),transform .65s ease-in,opacity .65s ease-in}
 .roach{z-index:7;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
 .roach.hit{filter:drop-shadow(0 0 12px rgba(255,210,90,.95))}
-.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg,.roach img,.roach svg,.pile img,.pile svg,.wpack img{display:block;width:100%;height:100%;pointer-events:none}
+.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg,.roach img,.roach svg,.pile img,.pile svg,.wpack img,.afind img{display:block;width:100%;height:100%;pointer-events:none}
 .crystal::after{content:'';position:absolute;left:28%;top:14%;width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 20%,rgba(255,255,255,0) 65%);transform:scale(0);opacity:0;pointer-events:none;animation:cr-glint 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
 .crystal.taken,.tooth.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
 .pack.taken,.pile.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.45);opacity:0}
@@ -355,7 +407,7 @@ function failQuest() {
   syncLock();
 }
 function checkCrystals() {
-  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach || asphaltFind) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
   if (cdone < CRYSTAL_AT.length) {
     if (count < CRYSTAL_AT[cdone]) return;
@@ -432,7 +484,7 @@ function failToothQuest() {
   syncLock();
 }
 function checkTeeth() {
-  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach || asphaltFind) return;
   if (count < toothNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не пересекаем с наградой
   toothNext = count + Math.floor(rnd(TOOTH_MIN_GAP, TOOTH_MAX_GAP + 1));
@@ -471,7 +523,7 @@ function addPack(room) {
     setCount(count + PACK_VALUE);
     congratulate(prev);
     const id = Object.keys(ROOMS).find(k => ROOMS[k] === room);
-    for (let i = 0; i < PACK_VALUE; i++) document.dispatchEvent(new CustomEvent('butt', { detail: id }));
+    document.dispatchEvent(new CustomEvent('butt', { detail: { room: id, n: PACK_VALUE } }));
     setTimeout(() => el.remove(), 300);
   };
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
@@ -554,7 +606,7 @@ function endRoach() {
   syncLock();
 }
 function checkRoach() {
-  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach || asphaltFind) return;
   if (count < roachNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не сливаем с наградой
   roachNext = count + Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1));
@@ -588,7 +640,7 @@ function addPile(room) {
     setCount(count + PILE_VALUE);
     congratulate(prev);
     const id = Object.keys(ROOMS).find(k => ROOMS[k] === room);
-    for (let i = 0; i < PILE_VALUE; i++) document.dispatchEvent(new CustomEvent('butt', { detail: id }));
+    document.dispatchEvent(new CustomEvent('butt', { detail: { room: id, n: PILE_VALUE } }));
     setTimeout(() => el.remove(), 300);
   };
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
@@ -645,11 +697,66 @@ function spawnWarnPack(room, id) {
   warnPack = { id, room, el };
 }
 function checkWarnPacks() {
-  if (warnPack || quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (warnPack || quest || boost || peephole || toothQuest || packBoost || roach || asphaltFind) return;
   if (typeof PACKS === 'undefined' || !packsPlan.length) return;
   if (packsLast && count < packsLast + PACK_MIN_COOLDOWN) return;
   const next = packsPlan.find(([id, at]) => !packsGot.includes(id) && count >= at);
   if (next) spawnWarnPack(ROOMS[current], next[0]);
+}
+
+// Находки на Асфальте: плюс или минус к счёту при тапе; если уйти с Асфальта, возвращаются в конец очереди.
+function popFind(el, text, plus) {
+  const r = el.getBoundingClientRect(), pop = document.createElement('div');
+  pop.className = 'find-pop ' + (plus ? 'plus' : 'minus');
+  pop.textContent = text;
+  pop.style.left = r.left + r.width / 2 + 'px';
+  pop.style.top = r.top + r.height / 2 + 'px';
+  document.body.append(pop);
+  setTimeout(() => pop.remove(), 1600);
+}
+function spawnAsphaltFind() {
+  if (!findsLeft.length) return;
+  const id = findsLeft[0], entry = ASPHALT_FINDS.find(f => f[0] === id);
+  if (!entry) { findsLeft.shift(); saveFinds(); return; }
+  const [, delta, icon, name] = entry, room = ROOMS.asphalt;
+  const len = buttLength() * .95, spot = findSpot(room, len);
+  if (!spot) return;
+  const el = document.createElement('button'), img = new Image();
+  el.type = 'button'; el.className = 'afind';
+  el.setAttribute('aria-label', name[I18N.lang]);
+  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len}px;height:${len}px;--a:${rnd(-.35, .35).toFixed(2)}rad`;
+  img.alt = ''; img.draggable = false;
+  img.onerror = () => { img.onerror = null; img.src = findSvgUrl(icon); };
+  img.src = `../assets/find-${id}.webp`;
+  el.append(img);
+  let taken = false;
+  const take = () => {
+    if (taken) return;
+    taken = true;
+    asphaltFind = null;
+    el.classList.add('taken');
+    rustle();
+    findsLeft = findsLeft.filter(x => x !== id);
+    findNext = count + Math.floor(rnd(FIND_GAP_MIN, FIND_GAP_MAX + 1));
+    saveFinds();
+    const prev = count, next = Math.max(0, count + delta), actual = next - prev;
+    setCount(next);
+    if (actual > 0) congratulate(prev);
+    if (actual) document.dispatchEvent(new CustomEvent('butt', { detail: { room: 'asphalt', n: actual } }));
+    popFind(el, `${name[I18N.lang]} ${delta > 0 ? '+' + delta : delta}`, delta > 0);
+    setTimeout(() => el.remove(), 300);
+  };
+  el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
+  el.onclick = e => { if (!e.detail) take(); };
+  room.el.append(el);
+  asphaltFind = { id, el };
+}
+function checkAsphaltFinds() {
+  if (current !== 'asphalt' || asphaltFind || !findsLeft.length) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach || warnPack) return;
+  if (count < findNext) return;
+  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
+  spawnAsphaltFind();
 }
 
 function add(room) {
@@ -678,6 +785,7 @@ function add(room) {
     checkTeeth();
     checkRoach();
     checkWarnPacks();
+    checkAsphaltFinds();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -861,6 +969,14 @@ function choose(id) {
   if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
   if (toothQuest && ROOMS[id] !== toothQuest.room) failToothQuest(); // не успели начать — зубы исчезают
   if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack = null; } // недобранная пачка появится снова
+  if (asphaltFind && id !== 'asphalt') { // ушли с Асфальта, не тронув находку — уходит в конец очереди
+    asphaltFind.el.remove();
+    findsLeft = findsLeft.filter(x => x !== asphaltFind.id);
+    findsLeft.push(asphaltFind.id);
+    findNext = count + Math.floor(rnd(FIND_GAP_MIN, FIND_GAP_MAX + 1));
+    asphaltFind = null;
+    saveFinds();
+  }
   const prev = ROOMS[current];
   if (prev?.seen) prev.away = { left: Math.floor(rnd(AWAY_MIN, AWAY_MAX + 1)), at: Date.now() + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX) };
   current = id;
@@ -873,6 +989,7 @@ function choose(id) {
   room.away = null;
   start(room);
   checkWarnPacks();
+  checkAsphaltFinds();
 }
 
 I18N.onChange(translate);

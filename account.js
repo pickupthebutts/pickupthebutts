@@ -91,13 +91,13 @@ async function start() {
   const load = () => { try { return JSON.parse(read('score.' + user.uid)) || {}; } catch { return {}; } };
   const show = () => { document.dispatchEvent(new CustomEvent('score', { detail: user ? total() : sum(guest) })); if (page) drawPage(); };
   function count(room, n = 1) {
-    if (!user) { guest[room] = (guest[room] || 0) + n; return; }
+    if (!user) { guest[room] = Math.max(0, (guest[room] || 0) + n); return; }
     own = load(); // вдруг игра открыта в двух вкладках
-    own[room] = (own[room] || 0) + n;
+    own[room] = Math.max(0, (own[room] || 0) + n);
     write('score.' + user.uid, JSON.stringify(own));
     dirty = true;
   }
-  document.addEventListener('butt', e => count(e.detail));
+  document.addEventListener('butt', e => typeof e.detail === 'string' ? count(e.detail) : count(e.detail.room, e.detail.n));
 
   // Сервис входа отвечает не сразу. До ответа показываем того, кто был здесь в прошлый раз, а не «Войдите».
   user = recall('player') || undefined;
