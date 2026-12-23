@@ -7,6 +7,9 @@ const MIN_EMPTY = 1000, MAX_EMPTY = 7850; // запас на шаг провер
 const FIRST_MIN = 6, FIRST_MAX = 12;
 // Пока комната закрыта, в ней незаметно появляется 2–4 окурка с паузами 3–12 секунд.
 const AWAY_MIN = 2, AWAY_MAX = 4, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
+// Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
+// Они появляются CRYSTAL_TIMES раз за игру на случайных счётах от 30 до 300; пока идёт сбор и ускорение, комнаты не листаются.
+const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_TIMES = 3;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -77,6 +80,7 @@ const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
+let quest, boost; // сбор кристаллов и ускорение окурков
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -167,6 +171,95 @@ function closest(room, e) {
   return room.butts.map(o => [far(o), o]).sort((a, b) => a[0] - b[0])[0]?.[1];
 }
 
+// Кристаллы: три появления за игру на случайных счётах от 30 до 300, порог хранится в памяти браузера.
+const cplan = (() => {
+  try { const s = JSON.parse(localStorage.getItem('crystals')); if (s && Array.isArray(s.t) && s.t.length === CRYSTAL_TIMES && s.done >= 0) return s; } catch {}
+  const t = new Set();
+  while (t.size < CRYSTAL_TIMES) t.add(Math.floor(rnd(30, 301)));
+  return { t: [...t].sort((a, b) => a - b), done: 0 };
+})();
+const saveCrystals = () => { try { localStorage.setItem('crystals', JSON.stringify(cplan)); } catch {} };
+// Запасной векторный кристалл: показывается, пока в assets нет crystal.png.
+const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
+const cStyle = document.createElement('style');
+cStyle.textContent = `
+.crystal{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6;animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
+.crystal img,.crystal svg{display:block;width:100%;height:100%;pointer-events:none}
+.crystal::after{content:'';position:absolute;left:28%;top:14%;width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 20%,rgba(255,255,255,0) 65%);transform:scale(0);opacity:0;pointer-events:none;animation:cr-glint 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
+.crystal.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
+@keyframes cr-float{0%,100%{transform:translate(-50%,-50%) rotate(-4deg);filter:drop-shadow(0 0 4px rgba(150,130,255,.7))}50%{transform:translate(-50%,-54%) rotate(4deg);filter:drop-shadow(0 0 12px rgba(190,170,255,1))}}
+@keyframes cr-glint{0%,55%,100%{transform:scale(0) rotate(0);opacity:0}72%{transform:scale(1.5) rotate(45deg);opacity:1}}
+@keyframes cr-take{to{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
+#rooms.locked{opacity:.35;pointer-events:none}
+#crystal-timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 16px;border-radius:999px;background:#2e2923;color:#f6f0e3;font:600 18px/1.2 Onest,system-ui,sans-serif;pointer-events:none}
+#crystal-timer[hidden]{display:none}`;
+document.head.append(cStyle);
+const cTimer = document.createElement('div');
+cTimer.id = 'crystal-timer'; cTimer.hidden = true;
+document.body.append(cTimer);
+const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
+const locked = () => !!(quest && quest.started || boost); // пока идёт сбор и ускорение, из комнаты не уйти
+const syncLock = () => nav.classList.toggle('locked', locked());
+
+function spawnCrystals(room) {
+  const len = buttLength() * .6, list = [];
+  for (let i = 0; i < CRYSTALS; i++) {
+    let spot;
+    for (let k = 0; k < 400 && !spot; k++) {
+      const x = rnd(0, W), y = rnd(0, H);
+      if (fits(room, x, y, 0, len, null, 12) && list.every(c => Math.hypot(c.x - x, c.y - y) > len * 1.4)) spot = { x, y };
+    }
+    if (!spot) continue;
+    const el = document.createElement('button'), img = new Image(), c = { ...spot, el };
+    el.type = 'button'; el.className = 'crystal';
+    el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Кристалл' : 'Crystal');
+    el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len}px;height:${len}px;--d:${rnd(0, 2.4).toFixed(2)}s`;
+    img.alt = ''; img.draggable = false;
+    img.onerror = () => { el.innerHTML = CRYSTAL_SVG; };
+    img.src = '../assets/crystal.png';
+    el.append(img);
+    el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = () => grab(c); else grab(c); } };
+    el.onclick = e => { if (!e.detail) grab(c); };
+    room.el.append(el); list.push(c);
+  }
+  if (list.length) quest = { room, list, left: list.length, started: 0 };
+}
+function grab(c) {
+  if (!quest || c.taken) return;
+  c.taken = true;
+  c.el.classList.add('taken');
+  setTimeout(() => c.el.remove(), 400);
+  if (!quest.started) { quest.started = Date.now(); syncLock(); }
+  if (--quest.left > 0) return;
+  quest = null;
+  boost = { until: Date.now() + BOOST_TIME };
+  plan();
+  syncLock();
+}
+function failQuest() {
+  if (!quest) return;
+  for (const c of quest.list) if (!c.taken) { c.taken = true; c.el.classList.add('taken'); setTimeout(() => c.el.remove(), 400); }
+  quest = null;
+  cTimer.hidden = true;
+  syncLock();
+}
+function checkCrystals() {
+  if (quest || boost || cplan.done >= cplan.t.length || count < cplan.t[cplan.done]) return;
+  cplan.done++;
+  saveCrystals();
+  spawnCrystals(ROOMS[current]);
+}
+function tickCrystals(now) {
+  if (quest && quest.started) {
+    const left = quest.started + GRAB_TIME - now;
+    if (left <= 0) failQuest(); else showTimer('✦ ' + (left / 1000).toFixed(1));
+  } else if (boost) {
+    const left = boost.until - now;
+    if (left > 0) showTimer('×' + BOOST + ' · ' + (left / 1000).toFixed(1));
+    else { boost = null; cTimer.hidden = true; plan(); syncLock(); }
+  }
+}
+
 function add(room) {
   if (room.butts.length >= MAX) return;
   const type = nextType();
@@ -188,6 +281,7 @@ function add(room) {
     rustle();
     setCount(count + 1);
     congratulate();
+    checkCrystals();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -300,10 +394,12 @@ function start(room) {
 }
 
 // Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
-const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
+// Во время ускорения кристаллами ожидание короче в BOOST раз.
+const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT) / (boost ? BOOST : 1); };
 function tick() {
   if (document.hidden) return;
   const now = Date.now(), left = due - now;
+  tickCrystals(now);
   for (const r of Object.values(ROOMS)) { // в закрытых комнатах окурки приходят незаметно, по одному
     if (!r.away || r === ROOMS[current] || now < r.away.at) continue;
     add(r);
@@ -337,6 +433,8 @@ function refit(room) {
 
 function choose(id) {
   if (id === current) return;
+  if (locked()) return;
+  if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
   const prev = ROOMS[current];
   if (prev?.seen) prev.away = { left: Math.floor(rnd(AWAY_MIN, AWAY_MAX + 1)), at: Date.now() + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX) };
   current = id;
@@ -386,14 +484,14 @@ function settle() {
   for (const r of Object.values(ROOMS)) { r.el.classList.remove('slide', 'glide'); r.el.style.transform = r.el.style.clipPath = ''; }
 }
 function turnTo(d) { // d: -1 — предыдущая, 1 — следующая, 0 — вернуться на место
-  if (!near(d)) d = 0;
+  if (!near(d) || locked()) d = 0;
   stage.getBoundingClientRect(); // закрепляет исходное положение перед движением
   slide(-d * vw, true);
   if (d) choose(ORDER[ORDER.indexOf(current) + d]);
   slideTimer = setTimeout(settle, GLIDE);
 }
 function step(d) {
-  if (!near(d) || drag) return;
+  if (!near(d) || drag || locked()) return;
   settle();
   start(near(d));
   slide(0);
@@ -401,7 +499,7 @@ function step(d) {
 }
 
 view.addEventListener('pointerdown', e => {
-  if (!isFull() || e.button !== 0 || drag) return;
+  if (!isFull() || e.button !== 0 || drag || locked()) return;
   const tap = tapped;
   settle();
   swiped = false;
