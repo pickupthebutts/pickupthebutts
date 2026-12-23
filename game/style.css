@@ -27,6 +27,12 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 .full{--bar:0px}
 .full #view{inset:0}
 .full :is(#top,#count,#rooms){display:none}
+#prize{left:50%;top:calc(var(--top) + 76px);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 32px);padding:12px 20px 12px 14px;pointer-events:none;visibility:hidden;opacity:0;transform:translate(-50%,-10px);transition:opacity .6s,transform .6s,visibility 0s .6s}
+#prize.on{visibility:visible;opacity:1;transform:translate(-50%,0);transition:opacity .6s,transform .6s}
+#prize img{width:88px;height:88px;flex:none}
+#prize div{display:grid;gap:5px}
+#prize b{font-size:20px;font-weight:600}
+#prize span{color:var(--muted)}
 #rooms{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;max-width:calc(100vw - 16px)}
 #rooms button{display:grid;justify-items:center;gap:5px;width:78px;padding:5px 2px 6px;border-radius:6px;font-size:13px;color:var(--muted)}
 #rooms img{width:52px;height:38px;object-fit:cover;border-radius:4px;border:1.5px solid var(--line)}
@@ -35,4 +41,4 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 #rooms button[aria-pressed=true] img{border-color:var(--accent);outline:1.5px solid var(--accent)}
 #rooms button:focus-visible{outline:2px solid var(--accent)}
 @media(max-width:480px){#rooms{gap:0;padding:4px}#rooms button{width:calc((100vw - 28px)/5);max-width:78px;font-size:12px}#rooms img{width:44px;height:32px}}
-@media(prefers-reduced-motion:reduce){.room,.room.on,.butt.gone{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}.squashed .pic .flat{animation:none}}
+@media(prefers-reduced-motion:reduce){.room,.room.on,.butt.gone,#prize,#prize.on{transition-duration:.01s;transition-delay:0s}.butt{animation-duration:.01s}.squashed .pic .flat{animation:none}}

@@ -3,14 +3,26 @@ body{min-height:100vh;min-height:100dvh;background:var(--paper)}
 h1{font-size:30px;font-weight:600;margin-bottom:16px}
 #guest p{margin-bottom:16px;color:var(--muted)}
 #who{color:var(--muted);overflow-wrap:anywhere}
-.sum{margin:20px 0 12px;font-size:18px}
+.sum{margin:20px 0 6px;font-size:18px}
 .sum b{margin-left:6px;font-size:40px;font-weight:600;font-variant-numeric:tabular-nums}
 ul{list-style:none;padding:0}
-li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1.5px solid var(--line)}
-li img{width:52px;height:38px;object-fit:cover;border-radius:4px;border:1.5px solid var(--line)}
-li b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.places li{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1.5px solid var(--line)}
+.places img{width:52px;height:38px;object-fit:cover;border-radius:4px;border:1.5px solid var(--line)}
+.places b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
 .acts{display:flex;align-items:center;gap:20px;margin-top:20px}
 #logout{height:44px;text-decoration:underline;text-underline-offset:3px}
 #logout:hover{color:var(--accent)}
 #profile .mail{margin-top:36px;padding-top:16px;border-top:1.5px solid var(--line);color:var(--muted)}
 #profile :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.rank{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:20px;font-size:18px}
+.rank b{font-size:22px;font-weight:600}
+#next{margin-left:auto;font-size:14px;color:var(--muted)}
+h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;font-weight:600}
+#got{font-weight:500;color:var(--muted)}
+#awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 12px}
+#awards li{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:14px}
+#awards img{width:88px;height:88px}
+#awards b{font-weight:600}
+#awards span{margin-top:auto;font-size:13px;color:var(--muted)}
+#awards .locked img{filter:brightness(0);opacity:.13}
+#awards .locked b{color:var(--muted)}

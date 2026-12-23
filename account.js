@@ -102,8 +102,25 @@ async function start() {
     $('guest').hidden = !!user; $('member').hidden = !user;
     if (!user) return;
     $('who').textContent = user.displayName || user.email || '';
+    drawAwards(total());
     $('total').textContent = total().toLocaleString(I18N.lang);
     for (const r of ROOMS) $('n-' + r).textContent = ((own[r] || 0) + Object.values(others).reduce((s, o) => s + (o[r] || 0), 0)).toLocaleString(I18N.lang);
+  }
+  function drawAwards(n) {
+    const rank = rankOf(n), next = RANKS.find(r => r[0] > n), lang = I18N.lang;
+    $('rank').textContent = rank ? rank[1][lang] : I18N.t('noRank');
+    $('next').textContent = next ? `${next[1][lang]}: ${I18N.t('left')} ${(next[0] - n).toLocaleString(lang)}` : '';
+    $('got').textContent = `${AWARDS.filter(a => a[0] <= n).length} / ${AWARDS.length}`;
+    $('awards').replaceChildren(...AWARDS.map(([need, id, name]) => {
+      const li = document.createElement('li'), img = new Image(), b = document.createElement('b'), small = document.createElement('span');
+      img.src = new URL(`./assets/award-${id}.webp`, import.meta.url).href;
+      img.alt = ''; img.loading = 'lazy';
+      li.classList.toggle('locked', need > n);
+      b.textContent = need > n ? '?' : name[lang];
+      small.textContent = need.toLocaleString(lang);
+      li.append(img, b, small);
+      return li;
+    }));
   }
   I18N.onChange(draw);
 
@@ -127,7 +144,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
 
   A.onAuthStateChanged(auth, next => {
-    stop?.(); user = next; others = {}; own = {}; cloud = false;
+    stop?.(); user = next; window.signedIn = !!user; others = {}; own = {}; cloud = false;
     if (user) {
       own = load();
       for (const r of ROOMS) if (guest[r]) { count(r, guest[r]); delete guest[r]; } // собранное до входа не пропадает

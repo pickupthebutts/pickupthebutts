@@ -171,7 +171,8 @@ function add(room) {
     btn.disabled = true;
     el.classList.add('squashed');
     rustle();
-    $('n').textContent = ++count;
+    setCount(count + 1);
+    congratulate();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -181,9 +182,40 @@ function add(room) {
   el.append(btn); room.el.append(el); room.butts.push(b); label(b); place(b);
 }
 
+function setCount(n) {
+  count = n;
+  $('n').textContent = n;
+  const rank = rankOf(n);
+  $('rank').textContent = rank ? '· ' + rank[1][I18N.lang] : '';
+}
+
+// Награда и рэнк показываются на несколько секунд и не мешают нажимать.
+let prizeTimer;
+const prizeImage = new Image();
+prizeImage.alt = '';
+function preparePrize() { // картинка следующей награды загружается заранее
+  const next = AWARDS.find(a => a[0] > count);
+  if (next) prizeImage.src = `../assets/award-${next[1]}.webp`;
+}
+function congratulate() {
+  const award = AWARDS.find(a => a[0] === count), rank = RANKS.find(r => r[0] === count);
+  if (!award && !rank) return;
+  const text = document.createElement('div'), line = (tag, s) => { const e = document.createElement(tag); e.textContent = s; text.append(e); };
+  if (award) { line('span', I18N.t('award') + ' ' + count); line('b', award[2][I18N.lang]); }
+  if (rank) { line(award ? 'span' : 'b', I18N.t('newRank') + ' ' + rank[1][I18N.lang]); }
+  if (!window.signedIn && count === AWARDS[0][0]) line('span', I18N.t('keep'));
+  const box = $('prize');
+  if (award) prizeImage.src = `../assets/award-${award[1]}.webp`;
+  box.replaceChildren(...(award ? [prizeImage] : []), text);
+  box.classList.add('on');
+  clearTimeout(prizeTimer);
+  prizeTimer = setTimeout(() => { box.classList.remove('on'); setTimeout(preparePrize, 1000); }, 6000);
+}
+
 const label = b => b.btn.setAttribute('aria-label', I18N.t('butt') + ': ' + b.type[3][I18N.lang]);
 
 function translate() {
+  setCount(count);
   for (const r of Object.values(ROOMS)) {
     r.btn.querySelector('span').textContent = r.name[I18N.lang];
     r.butts.forEach(label);
@@ -271,8 +303,9 @@ function choose(id) {
 }
 
 I18N.onChange(translate);
-document.addEventListener('score', e => { $('n').textContent = count = e.detail; }); // после входа — общий счёт игрока
+document.addEventListener('score', e => { setCount(e.detail); }); // после входа — общий счёт игрока
 layout();
+preparePrize();
 choose('living');
 for (const t of TYPES) load(t[0]);
 let clock;
