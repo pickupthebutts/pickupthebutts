@@ -8,8 +8,8 @@ const FIRST_MIN = 3, FIRST_MAX = 6;
 // Пока комната закрыта, в ней незаметно появляется 1–2 окурка с паузами 3–12 секунд.
 const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 // Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
-// Они появляются после 50, 100 и 150 окурков (CRYSTAL_AT); пока идёт сбор и ускорение, комнаты не листаются.
-const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_AT = [50, 100, 150];
+// Они появляются на случайном счёте в окнах CRYSTAL_RANGES, то есть после наград на 50, 100 и 150; пока идёт сбор и ускорение, комнаты не листаются.
+const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]];
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -79,6 +79,7 @@ const FLAT = {
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
+const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт появления каждой партии кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
 let quest, boost; // сбор кристаллов и ускорение окурков
 
@@ -171,7 +172,7 @@ function closest(room, e) {
   return room.butts.map(o => [far(o), o]).sort((a, b) => a[0] - b[0])[0]?.[1];
 }
 
-// Кристаллы появляются после 50, 100 и 150 окурков; сколько появлений уже было, хранится в памяти браузера.
+// Кристаллы появляются на счёте из окон 55–65, 105–115 и 155–165, то есть после наград на 50, 100 и 150; сколько появлений уже было, хранится в памяти браузера.
 let cdone = 0;
 try { cdone = +localStorage.getItem('crystals-done') || 0; } catch {}
 const saveCrystals = () => { try { localStorage.setItem('crystals-done', cdone); } catch {} };
