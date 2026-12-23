@@ -13,6 +13,8 @@ const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_RAN
 // Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
 // Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
+// Поймай таракана: раз в 50–70 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
+const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 50, ROACH_MAX_GAP = 70;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -84,7 +86,7 @@ const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт появления каждой партии кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost, toothQuest, packBoost; // бонусы: кристаллы и выбитые зубы (режим пачки)
+let quest, boost, toothQuest, packBoost, roach; // бонусы: кристаллы, выбитые зубы (режим пачки), таракан
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -183,22 +185,30 @@ let toothNext = 0;
 try { toothNext = +localStorage.getItem('teeth-next') || 0; } catch {}
 const saveTeeth = () => { try { localStorage.setItem('teeth-next', toothNext); } catch {} };
 if (!toothNext) { toothNext = Math.floor(rnd(200, 401)); saveTeeth(); }
+let roachNext = 0;
+try { roachNext = +localStorage.getItem('roach-next') || 0; } catch {}
+const saveRoach = () => { try { localStorage.setItem('roach-next', roachNext); } catch {} };
+if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
-// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png и pack.png.
+// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png и pile.png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
 const PACK_SVG = '<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="4" y="4" width="72" height="112" rx="7" fill="#f7f9fc" stroke="#1b3a6b" stroke-width="4"/><path d="M6 34H74V110C74 112 72 114 70 114H10C8 114 6 112 6 110Z" fill="#1d5fa7"/><path d="M6 34L40 46L74 34V42L40 54L6 42Z" fill="#63a8e8"/><text x="40" y="25" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#1b3a6b">Winston</text><text x="40" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="10" fill="#ffffff" letter-spacing=".8">LEGEND</text><text x="40" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="11" fill="#b7dcff" letter-spacing="1">BLUE</text><text x="40" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="11" fill="#ffffff">+20</text></svg>';
+const ROACH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#3b2112" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M44 24Q32 8 18 4"/><path d="M56 24Q68 8 82 4"/><path d="M36 42L14 34"/><path d="M64 42L86 34"/><path d="M34 56L10 56"/><path d="M66 56L90 56"/><path d="M36 70L16 82"/><path d="M64 70L84 82"/></g><ellipse cx="50" cy="60" rx="19" ry="29" fill="#6e3b1e" stroke="#2e170a" stroke-width="3"/><ellipse cx="50" cy="34" rx="13" ry="11" fill="#4f2913" stroke="#2e170a" stroke-width="3"/><path d="M37 52Q50 58 63 52M35 64Q50 70 65 64" stroke="#4a2510" stroke-width="2.5" fill="none"/></svg>';
+const PILE_SVG = '<svg viewBox="0 0 100 80" aria-hidden="true"><g stroke="#2e2923" stroke-width="2.5" stroke-linejoin="round"><g transform="rotate(-18 50 42)"><rect x="14" y="34" width="44" height="12" rx="3" fill="#f5f0e6"/><rect x="58" y="34" width="24" height="12" rx="2" fill="#d99142"/></g><g transform="rotate(16 50 46)"><rect x="18" y="42" width="42" height="12" rx="3" fill="#eee8dc"/><rect x="60" y="42" width="22" height="12" rx="2" fill="#d28538"/></g><g transform="rotate(-5 50 30)"><rect x="20" y="24" width="40" height="12" rx="3" fill="#faf6ee"/><rect x="60" y="24" width="22" height="12" rx="2" fill="#e09a4b"/></g></g><circle cx="78" cy="62" r="15" fill="#2e2923"/><text x="78" y="67" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="13" fill="#f6f0e3">+10</text></svg>';
 
 const cStyle = document.createElement('style');
 cStyle.textContent = `
-.crystal,.tooth,.pack{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
+.crystal,.tooth,.pack,.roach,.pile{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;z-index:6}
 .crystal{animation:cr-float 3s ease-in-out infinite;animation-delay:var(--d,0s)}
 .tooth{animation:th-wobble 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
-.pack{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
-.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg{display:block;width:100%;height:100%;pointer-events:none}
+.pack,.pile{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
+.roach{z-index:7;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.roach.hit{filter:drop-shadow(0 0 12px rgba(255,210,90,.95))}
+.crystal img,.crystal svg,.tooth img,.tooth svg,.pack img,.pack svg,.roach img,.roach svg,.pile img,.pile svg{display:block;width:100%;height:100%;pointer-events:none}
 .crystal::after{content:'';position:absolute;left:28%;top:14%;width:34%;height:34%;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.85) 20%,rgba(255,255,255,0) 65%);transform:scale(0);opacity:0;pointer-events:none;animation:cr-glint 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
 .crystal.taken,.tooth.taken{pointer-events:none;animation:cr-take .35s ease-out forwards}
-.pack.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.45);opacity:0}
+.pack.taken,.pile.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.45);opacity:0}
 @keyframes cr-float{0%,100%{transform:translate(-50%,-50%) rotate(-4deg);filter:drop-shadow(0 0 4px rgba(150,130,255,.7))}50%{transform:translate(-50%,-54%) rotate(4deg);filter:drop-shadow(0 0 12px rgba(190,170,255,1))}}
 @keyframes th-wobble{0%,100%{transform:translate(-50%,-50%) rotate(-9deg);filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}50%{transform:translate(-50%,-53%) rotate(9deg);filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}}
 @keyframes cr-glint{0%,55%,100%{transform:scale(0) rotate(0);opacity:0}72%{transform:scale(1.5) rotate(45deg);opacity:1}}
@@ -211,7 +221,7 @@ const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;
 document.body.append(cTimer);
 const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
-const locked = () => !!(quest && quest.started || boost || toothQuest && toothQuest.started || packBoost); // пока идёт сбор и бонус, из комнаты не уйти
+const locked = () => !!(quest && quest.started || boost || toothQuest && toothQuest.started || packBoost || roach); // пока идёт сбор и бонус, из комнаты не уйти
 const syncLock = () => nav.classList.toggle('locked', locked());
 
 // Каждый следующий предмет ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
@@ -266,7 +276,7 @@ function failQuest() {
   syncLock();
 }
 function checkCrystals() { // если сразу пропущено несколько порогов, кристаллы появятся один раз
-  if (quest || boost || toothQuest || packBoost) return;
+  if (quest || boost || toothQuest || packBoost || roach) return;
   const k = CRYSTAL_AT.filter(t => count >= t).length;
   if (k <= cdone) return;
   cdone = k;
@@ -323,9 +333,9 @@ function failToothQuest() {
   syncLock();
 }
 function checkTeeth() {
-  if (quest || boost || toothQuest || packBoost) return;
+  if (quest || boost || toothQuest || packBoost || roach) return;
   if (count < toothNext) return;
-  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count)) return; // не пересекаем с наградой
+  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не пересекаем с наградой
   toothNext = count + Math.floor(rnd(TOOTH_MIN_GAP, TOOTH_MAX_GAP + 1));
   saveTeeth();
   spawnTeeth(ROOMS[current]);
@@ -370,6 +380,111 @@ function addPack(room) {
   room.el.append(el);
 }
 
+// Бонус 3: бегающий таракан; каждый тап по нему бросает горку окурков (+10 к счёту).
+function roachTarget(room, len) {
+  for (let i = 0; i < 120; i++) {
+    const x = rnd(0, W), y = rnd(0, H);
+    if (fits(room, x, y, 0, len, null, 0)) return { x, y };
+  }
+  return { x: W / 2, y: H / 2 };
+}
+function spawnRoach(room) {
+  const len = buttLength() * .85;
+  const start = roachTarget(room, len), aim = roachTarget(room, len);
+  const el = document.createElement('button'), img = new Image();
+  el.type = 'button'; el.className = 'roach';
+  el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Таракан' : 'Cockroach');
+  el.style.cssText = `left:${start.x}px;top:${start.y}px;width:${len}px;height:${len}px`;
+  img.alt = ''; img.draggable = false;
+  img.onerror = () => { el.innerHTML = ROACH_SVG; };
+  img.src = '../assets/roach.png';
+  el.append(img);
+  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: Date.now() + ROACH_TIME, last: performance.now(), speed: 460 };
+  const hit = () => {
+    if (!roach) return;
+    rustle();
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 140);
+    addPile(room);
+    const next = roachTarget(room, len);
+    r.tx = next.x; r.ty = next.y;
+  };
+  el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = hit; else hit(); } };
+  el.onclick = e => { if (!e.detail) hit(); };
+  room.el.append(el);
+  roach = r;
+  syncLock();
+  requestAnimationFrame(stepRoach);
+}
+function stepRoach(ts) {
+  if (!roach) return;
+  const dt = Math.min(.05, (ts - roach.last) / 1000);
+  roach.last = ts;
+  const dx = roach.tx - roach.x, dy = roach.ty - roach.y, dist = Math.hypot(dx, dy);
+  if (dist < 28) {
+    const next = roachTarget(roach.room, roach.len);
+    roach.tx = next.x; roach.ty = next.y;
+  } else {
+    const step = roach.speed * dt;
+    roach.x += dx / dist * step;
+    roach.y += dy / dist * step;
+    roach.a = Math.atan2(dy, dx);
+  }
+  roach.el.style.left = roach.x + 'px';
+  roach.el.style.top = roach.y + 'px';
+  roach.el.style.transform = `translate(-50%,-50%) rotate(${(roach.a + Math.PI / 2).toFixed(2)}rad)`;
+  if (roach) requestAnimationFrame(stepRoach);
+}
+function endRoach() {
+  if (!roach) return;
+  roach.el.remove();
+  roach = null;
+  cTimer.hidden = true;
+  syncLock();
+}
+function checkRoach() {
+  if (quest || boost || toothQuest || packBoost || roach) return;
+  if (count < roachNext) return;
+  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не сливаем с наградой
+  roachNext = count + Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1));
+  saveRoach();
+  spawnRoach(ROOMS[current]);
+}
+function tickRoach(now) {
+  if (!roach) return;
+  const left = roach.until - now;
+  if (left <= 0) endRoach(); else showTimer('🪳 ' + (left / 1000).toFixed(1));
+}
+function addPile(room) {
+  const len = buttLength() * .9;
+  const spot = findSpot(room, len);
+  if (!spot) return;
+  const el = document.createElement('button'), img = new Image();
+  el.type = 'button'; el.className = 'pile';
+  el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Горка окурков (+10)' : 'Pile of butts (+10)');
+  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len}px;height:${len * .8}px;--a:${rnd(-.4, .4).toFixed(2)}rad`;
+  img.alt = ''; img.draggable = false;
+  img.onerror = () => { el.innerHTML = PILE_SVG; };
+  img.src = '../assets/pile.png';
+  el.append(img);
+  let taken = false;
+  const take = () => {
+    if (taken) return;
+    taken = true;
+    el.classList.add('taken');
+    rustle();
+    const prev = count;
+    setCount(count + PILE_VALUE);
+    congratulate(prev);
+    const id = Object.keys(ROOMS).find(k => ROOMS[k] === room);
+    for (let i = 0; i < PILE_VALUE; i++) document.dispatchEvent(new CustomEvent('butt', { detail: id }));
+    setTimeout(() => el.remove(), 300);
+  };
+  el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
+  el.onclick = e => { if (!e.detail) take(); };
+  room.el.append(el);
+}
+
 function add(room) {
   if (room.butts.length >= MAX) return;
   const type = nextType();
@@ -394,6 +509,7 @@ function add(room) {
     congratulate(prev);
     checkCrystals();
     checkTeeth();
+    checkRoach();
     document.dispatchEvent(new CustomEvent('butt', { detail: Object.keys(ROOMS).find(id => ROOMS[id] === room) }));
     setTimeout(() => el.classList.add('gone'), HOLD);
     setTimeout(() => el.remove(), HOLD + 1100);
@@ -514,6 +630,7 @@ function tick() {
   const now = Date.now(), left = due - now;
   tickCrystals(now);
   tickTeeth(now);
+  tickRoach(now);
   for (const r of Object.values(ROOMS)) { // в закрытых комнатах окурки приходят незаметно, по одному
     if (!r.away || r === ROOMS[current] || now < r.away.at) continue;
     add(r);
