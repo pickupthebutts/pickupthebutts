@@ -207,24 +207,28 @@ try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
 const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
-// Коллекционные пачки с предупреждениями: 17 штук, каждая появляется случайно один раз за игру (до 20 000 окурков).
-let packsGot = [], packsPlan = [];
+// Коллекционные пачки с предупреждениями: 17 штук, первая в 50–100, 17-я в 19 950–19 980, остальные равномерно между ними.
+const PACK_MIN_COOLDOWN = 400; // защита от пачек подряд, если счёт уже высокий
+let packsGot = [], packsPlan = [], packsLast = 0;
 try {
   packsGot = JSON.parse(localStorage.getItem('packs-got') || '[]');
-  packsPlan = JSON.parse(localStorage.getItem('packs-plan') || '[]');
+  packsPlan = JSON.parse(localStorage.getItem('packs-plan-v2') || '[]');
+  packsLast = +localStorage.getItem('packs-last') || 0;
 } catch {}
 const savePacks = () => {
   try {
     localStorage.setItem('packs-got', JSON.stringify(packsGot));
-    localStorage.setItem('packs-plan', JSON.stringify(packsPlan));
+    localStorage.setItem('packs-plan-v2', JSON.stringify(packsPlan));
+    localStorage.setItem('packs-last', packsLast);
   } catch {}
 };
 if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
   const ids = PACKS.map(p => p[0]);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  const step = (19500 - 150) / ids.length;
+  const first = Math.floor(rnd(50, 101)), last = Math.floor(rnd(19950, 19981));
+  const step = (last - first) / (ids.length - 1);
   packsPlan = ids.map((id, i) => {
-    let at = Math.floor(rnd(150 + i * step, 150 + (i + 1) * step));
+    let at = i === 0 ? first : i === ids.length - 1 ? last : Math.round(first + i * step + rnd(-120, 120));
     while (AWARDS.some(a => a[0] === at) || RANKS.some(r => r[0] === at)) at += 3;
     return [id, at];
   });
@@ -612,7 +616,9 @@ function spawnWarnPack(room, id) {
     if (taken) return;
     taken = true;
     warnPack = null;
-    if (!packsGot.includes(id)) { packsGot.push(id); savePacks(); }
+    packsLast = count;
+    if (!packsGot.includes(id)) { packsGot.push(id); }
+    savePacks();
     document.dispatchEvent(new CustomEvent('pack', { detail: id }));
     rustle();
     const r = el.getBoundingClientRect();
@@ -641,6 +647,7 @@ function spawnWarnPack(room, id) {
 function checkWarnPacks() {
   if (warnPack || quest || boost || peephole || toothQuest || packBoost || roach) return;
   if (typeof PACKS === 'undefined' || !packsPlan.length) return;
+  if (packsLast && count < packsLast + PACK_MIN_COOLDOWN) return;
   const next = packsPlan.find(([id, at]) => !packsGot.includes(id) && count >= at);
   if (next) spawnWarnPack(ROOMS[current], next[0]);
 }
