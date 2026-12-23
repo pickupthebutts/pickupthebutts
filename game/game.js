@@ -15,8 +15,8 @@ const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250
 // Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
 // Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
-// Поймай таракана: раз в 250–300 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
-const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 250, ROACH_MAX_GAP = 300;
+// Поймай таракана: раз в 125–150 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
+const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 125, ROACH_MAX_GAP = 150;
 // Находки на Асфальте: 19 объектов, равномерно от 30–100 до ~19 950 с шагом ±⅓ (700–1 400 окурков).
 // Если уйти с Асфальта, не нажав на находку, она пропадает с пола и уходит в конец очереди — всплывёт позже.
 const FIND_GAP_MIN = 700, FIND_GAP_MAX = 1400;
@@ -227,8 +227,8 @@ try { toothNext = +localStorage.getItem('teeth-next') || 0; } catch {}
 const saveTeeth = () => { try { localStorage.setItem('teeth-next', toothNext); } catch {} };
 if (!toothNext) { toothNext = Math.floor(rnd(200, 401)); saveTeeth(); }
 let roachNext = 0;
-try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
-const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
+try { roachNext = +localStorage.getItem('roach-next-v3') || 0; } catch {}
+const saveRoach = () => { try { localStorage.setItem('roach-next-v3', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
 // Коллекционные пачки с предупреждениями: 17 штук, первая в 50–100, 17-я в 19 950–19 980, остальные равномерно между ними.
