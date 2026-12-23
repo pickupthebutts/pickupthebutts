@@ -13,8 +13,8 @@ const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_RAN
 // Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
 // Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
-// Поймай таракана: раз в 50–70 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
-const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 50, ROACH_MAX_GAP = 70;
+// Поймай таракана: раз в 250–300 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
+const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 250, ROACH_MAX_GAP = 300;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -186,8 +186,8 @@ try { toothNext = +localStorage.getItem('teeth-next') || 0; } catch {}
 const saveTeeth = () => { try { localStorage.setItem('teeth-next', toothNext); } catch {} };
 if (!toothNext) { toothNext = Math.floor(rnd(200, 401)); saveTeeth(); }
 let roachNext = 0;
-try { roachNext = +localStorage.getItem('roach-next') || 0; } catch {}
-const saveRoach = () => { try { localStorage.setItem('roach-next', roachNext); } catch {} };
+try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
+const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
 // Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png и pile.png.
@@ -399,7 +399,7 @@ function spawnRoach(room) {
   img.onerror = () => { el.innerHTML = ROACH_SVG; };
   img.src = '../assets/roach.png';
   el.append(img);
-  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: Date.now() + ROACH_TIME, last: performance.now(), speed: 460 };
+  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: Date.now() + ROACH_TIME, last: performance.now(), speed: 920 };
   const hit = () => {
     if (!roach) return;
     rustle();
