@@ -26,3 +26,5 @@ h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;
 #awards span{margin-top:auto;font-size:13px;color:var(--muted)}
 #awards .locked img{filter:brightness(0);opacity:.13}
 #awards .locked b{color:var(--muted)}
+#account[hidden]{display:none}
+.back{display:flex;align-items:center;gap:7px;min-height:39px;padding:0 14px;white-space:nowrap}
