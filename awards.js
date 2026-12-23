@@ -1,5 +1,5 @@
 'use strict';
-// [сколько собрать, картинка, название]. После 100 каждый порог примерно на 15% больше прежнего.
+// [сколько собрать, картинка, название]. После 100 каждый порог примерно на 15% больше прежнего, после 10000 — через каждую тысячу.
 const AWARDS = [
   [10, 'fries', { ru: 'Картошка фри', en: 'French fries' }],
   [30, 'vape', { ru: 'Вейп HQD', en: 'HQD vape' }],
@@ -39,6 +39,15 @@ const AWARDS = [
   [7600, 'leica', { ru: 'Leica M6', en: 'Leica M6' }],
   [8700, 'lighthouse', { ru: 'Маяк', en: 'Lighthouse' }],
   [10000, 'sun', { ru: 'Солнце', en: 'The Sun' }],
+  [11000, 'mic', { ru: 'Стендап-микрофон', en: 'Stand-up microphone' }],
+  [12000, 'metro', { ru: 'Табличка метро «Китай-город»', en: 'Kitay-gorod metro sign' }],
+  [13000, 'goths', { ru: 'Два нефора: он и она', en: 'Two goths: him and her' }],
+  [14000, 'olivier', { ru: 'Оливье', en: 'Olivier salad' }],
+  [15000, 'braces', { ru: 'Зубы с брекетами', en: 'Teeth with braces' }],
+  [16000, 'plug', { ru: 'Хромированная анальная пробка', en: 'Chrome butt plug' }],
+  [17000, 'chimes', { ru: 'Кремлёвские куранты', en: 'Kremlin chimes' }],
+  [18000, 'tattoo', { ru: 'Хэндпоук-тату Big Diks 4ever', en: 'Big Diks 4ever hand-poke tattoo' }],
+  [19000, 'robot', { ru: 'Пьяный робот', en: 'Drunk robot' }],
 ];
 const RANKS = [
   [50, 'tyapka', { ru: 'Тяпка', en: 'Tyapka' }],
@@ -50,5 +59,6 @@ const RANKS = [
   [3500, 'chinarik', { ru: 'Чинарик', en: 'Chinarik' }],
   [5000, 'nozhka', { ru: 'Козья ножка', en: 'Kozya Nozhka' }],
   [10000, 'chinovnik', { ru: 'Чиновник', en: 'Chinovnik' }],
+  [20000, 'daddy', { ru: 'Дэдди', en: 'Daddy' }],
 ];
 const rankOf = n => RANKS.filter(r => r[0] <= n).pop();
