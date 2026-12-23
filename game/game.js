@@ -5,8 +5,8 @@ const START = 4, MAX = 20, MIN_WAIT = 4000, MAX_WAIT = 9000;
 const MIN_EMPTY = 1000, MAX_EMPTY = 7850; // запас на шаг проверки
 // Новая комната при первом открытии получает 3–6 окурков (самая первая в сессии — START).
 const FIRST_MIN = 3, FIRST_MAX = 6;
-// Пока комната закрыта, в ней незаметно появляется 2–4 окурка с паузами 3–12 секунд.
-const AWAY_MIN = 2, AWAY_MAX = 4, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
+// Пока комната закрыта, в ней незаметно появляется 1–2 окурка с паузами 3–12 секунд.
+const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 // Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
 // Они появляются CRYSTAL_TIMES раз за игру на случайных счётах от 30 до 300; пока идёт сбор и ускорение, комнаты не листаются.
 const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_TIMES = 3;
