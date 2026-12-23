@@ -381,16 +381,21 @@ function addPack(room) {
 }
 
 // Бонус 3: бегающий таракан; каждый тап по нему бросает горку окурков (+10 к счёту).
-function roachTarget(room, len) {
-  for (let i = 0; i < 120; i++) {
+// Выбирает дальнюю точку на свободном полу, чтобы бегал через всю комнату, не заходя на мебель и кнопки.
+function roachTarget(room, len, from) {
+  const pts = [];
+  for (let i = 0; i < 80; i++) {
     const x = rnd(0, W), y = rnd(0, H);
-    if (fits(room, x, y, 0, len, null, 0)) return { x, y };
+    if (fits(room, x, y, 0, len, null, 0)) pts.push({ x, y });
   }
-  return { x: W / 2, y: H / 2 };
+  if (!pts.length) return { x: W / 2, y: H / 2 };
+  if (!from) return pts[0];
+  pts.sort((a, b) => Math.hypot(b.x - from.x, b.y - from.y) - Math.hypot(a.x - from.x, a.y - from.y));
+  return pts[Math.floor(Math.random() * Math.min(5, pts.length))];
 }
 function spawnRoach(room) {
   const len = buttLength() * .85;
-  const start = roachTarget(room, len), aim = roachTarget(room, len);
+  const start = roachTarget(room, len), aim = roachTarget(room, len, start);
   const el = document.createElement('button'), img = new Image();
   el.type = 'button'; el.className = 'roach';
   el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Таракан' : 'Cockroach');
@@ -400,15 +405,15 @@ function spawnRoach(room) {
   img.src = '../assets/roach.png';
   el.append(img);
   const now = Date.now();
-  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(80, 260), last: performance.now(), speed: 3000 };
+  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(260, 550), last: performance.now(), speed: 3000 };
   const hit = () => {
     if (!roach) return;
     rustle();
     el.classList.add('hit');
     setTimeout(() => el.classList.remove('hit'), 140);
     addPile(room);
-    const next = roachTarget(room, len);
-    r.tx = next.x; r.ty = next.y; r.turnAt = Date.now() + rnd(80, 260);
+    const next = roachTarget(room, len, r);
+    r.tx = next.x; r.ty = next.y; r.turnAt = Date.now() + rnd(260, 550);
   };
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = hit; else hit(); } };
   el.onclick = e => { if (!e.detail) hit(); };
@@ -422,16 +427,16 @@ function stepRoach(ts) {
   const dt = Math.min(.05, (ts - roach.last) / 1000), now = Date.now();
   roach.last = ts;
   if (now >= roach.turnAt) {
-    const next = roachTarget(roach.room, roach.len);
+    const next = roachTarget(roach.room, roach.len, roach);
     roach.tx = next.x; roach.ty = next.y;
-    roach.turnAt = now + rnd(80, 260);
+    roach.turnAt = now + rnd(260, 550);
   }
   const dx = roach.tx - roach.x, dy = roach.ty - roach.y, dist = Math.hypot(dx, dy), step = roach.speed * dt;
   if (dist <= step) {
     roach.x = roach.tx; roach.y = roach.ty;
-    const next = roachTarget(roach.room, roach.len);
+    const next = roachTarget(roach.room, roach.len, roach);
     roach.tx = next.x; roach.ty = next.y;
-    roach.turnAt = now + rnd(80, 260);
+    roach.turnAt = now + rnd(260, 550);
   } else {
     roach.x += dx / dist * step;
     roach.y += dy / dist * step;
