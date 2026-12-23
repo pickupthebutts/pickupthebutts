@@ -207,7 +207,7 @@ try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
 const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
-// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp.
+// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp/png.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
 const PACK_SVG = '<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="4" y="4" width="72" height="112" rx="7" fill="#f7f9fc" stroke="#1b3a6b" stroke-width="4"/><path d="M6 34H74V110C74 112 72 114 70 114H10C8 114 6 112 6 110Z" fill="#1d5fa7"/><path d="M6 34L40 46L74 34V42L40 54L6 42Z" fill="#63a8e8"/><text x="40" y="25" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#1b3a6b">Winston</text><text x="40" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="10" fill="#ffffff" letter-spacing=".8">LEGEND</text><text x="40" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="11" fill="#b7dcff" letter-spacing="1">BLUE</text><text x="40" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="11" fill="#ffffff">+20</text></svg>';
@@ -285,10 +285,14 @@ function showPeephole() {
   el.id = 'peephole';
   img.alt = I18N.lang === 'ru' ? 'Вид через дверной глазок: на лестничной площадке ждут полицейские' : 'View through a door peephole: police officers waiting on the landing';
   img.draggable = false;
-  img.onerror = () => { el.innerHTML = PEEPHOLE_SVG; };
+  img.onerror = () => {
+    if (img.src.endsWith('.webp')) { img.src = '../assets/peephole.png'; return; }
+    el.innerHTML = PEEPHOLE_SVG;
+  };
   img.src = '../assets/peephole.webp';
   el.append(img);
   view.append(el);
+  doorbell();
   peephole = { el, until: Date.now() + PEEPHOLE_TIME };
   cTimer.hidden = true;
   syncLock();
@@ -684,6 +688,31 @@ function rustle() {
   if (audio.state === 'running') return playPaper(audio);
   const asked = performance.now();
   audio.resume().then(() => { if (performance.now() - asked < 600) playPaper(audio); }).catch(() => {});
+}
+// Короткий противный квартирный звонок старой хрущёвки при появлении дверного глазка.
+function playDoorbell(ctx) {
+  const t = ctx.currentTime, dur = .55;
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+  const bp = ctx.createBiquadFilter(), out = ctx.createGain();
+  o1.type = 'sawtooth'; o1.frequency.setValueAtTime(148, t);
+  o2.type = 'square'; o2.frequency.setValueAtTime(302, t);
+  lfo.type = 'square'; lfo.frequency.value = 34; lfoGain.gain.value = 26;
+  lfo.connect(lfoGain).connect(o2.frequency);
+  bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 1.4;
+  out.gain.setValueAtTime(.001, t);
+  out.gain.linearRampToValueAtTime(.32, t + .015);
+  out.gain.setValueAtTime(.32, t + dur - .06);
+  out.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o1.connect(bp); o2.connect(bp); bp.connect(out).connect(ctx.destination);
+  o1.start(t); o2.start(t); lfo.start(t);
+  o1.stop(t + dur); o2.stop(t + dur); lfo.stop(t + dur);
+}
+function doorbell() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio ||= new AC();
+  if (audio.state === 'running') return playDoorbell(audio);
+  audio.resume().then(() => playDoorbell(audio)).catch(() => {});
 }
 // На телефоне браузер разрешает звук только после отпускания пальца.
 for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); });
