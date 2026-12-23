@@ -14,8 +14,10 @@ ul{list-style:none;padding:0}
 #logout:hover{color:var(--accent)}
 #profile .mail{margin-top:36px;padding-top:16px;border-top:1.5px solid var(--line);color:var(--muted)}
 #profile :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.rank{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:20px;font-size:18px}
+.rank{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:20px;font-size:18px}
 .rank b{font-size:22px;font-weight:600}
+#rank-pic{width:56px;height:56px;margin-right:4px}
+#rank-pic[hidden]{display:none}
 #next{margin-left:auto;font-size:14px;color:var(--muted)}
 h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;font-weight:600}
 #got{font-weight:500;color:var(--muted)}

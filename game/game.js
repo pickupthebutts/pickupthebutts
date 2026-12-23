@@ -189,15 +189,20 @@ function setCount(n) {
   count = n;
   $('n').textContent = n;
   const rank = rankOf(n);
-  $('rank').textContent = rank ? '· ' + rank[1][I18N.lang] : '';
+  $('rank').hidden = !rank;
+  if (!rank) return;
+  const [icon, name] = $('rank').children, src = `../assets/rank-${rank[1]}.webp`;
+  if (icon.getAttribute('src') !== src) icon.src = src;
+  name.textContent = rank[2][I18N.lang];
 }
 
 // Награда и рэнк показываются на несколько секунд и не мешают нажимать.
 let prizeTimer;
-const prizeImage = new Image();
-prizeImage.alt = '';
-function preparePrize() { // картинка следующей награды загружается заранее
-  const next = AWARDS.find(a => a[0] > count);
+const prizeImage = new Image(), rankImage = new Image();
+prizeImage.alt = rankImage.alt = '';
+function preparePrize() { // картинки следующей награды и рэнка загружаются заранее
+  const next = AWARDS.find(a => a[0] > count), nextRank = RANKS.find(r => r[0] > count);
+  if (nextRank) rankImage.src = `../assets/rank-${nextRank[1]}.webp`;
   if (next) prizeImage.src = `../assets/award-${next[1]}.webp`;
 }
 function congratulate() {
@@ -205,11 +210,15 @@ function congratulate() {
   if (!award && !rank) return;
   const text = document.createElement('div'), line = (tag, s) => { const e = document.createElement(tag); e.textContent = s; text.append(e); };
   if (award) { line('span', I18N.t('award') + ' ' + count); line('b', award[2][I18N.lang]); }
-  if (rank) { line(award ? 'span' : 'b', I18N.t('newRank') + ' ' + rank[1][I18N.lang]); }
+  if (rank) {
+    line(award ? 'span' : 'b', I18N.t('newRank') + ' ' + rank[2][I18N.lang]);
+    rankImage.src = `../assets/rank-${rank[1]}.webp`;
+    if (award) { text.lastChild.className = 'with'; text.lastChild.prepend(rankImage); }
+  }
   if (!window.signedIn && count === AWARDS[0][0]) line('span', I18N.t('keep'));
   const box = $('prize');
   if (award) prizeImage.src = `../assets/award-${award[1]}.webp`;
-  box.replaceChildren(...(award ? [prizeImage] : []), text);
+  box.replaceChildren(award ? prizeImage : rankImage, text);
   box.classList.add('on');
   clearTimeout(prizeTimer);
   prizeTimer = setTimeout(() => { box.classList.remove('on'); setTimeout(preparePrize, 1000); }, 6000);

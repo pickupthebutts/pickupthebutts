@@ -41,14 +41,14 @@ const AWARDS = [
   [10000, 'sun', { ru: 'Солнце', en: 'The Sun' }],
 ];
 const RANKS = [
-  [50, { ru: 'Тяпка', en: 'Tyapka' }],
-  [100, { ru: 'Ляпка', en: 'Lyapka' }],
-  [300, { ru: 'Фаска', en: 'Faska' }],
-  [600, { ru: 'Хапка', en: 'Khapka' }],
-  [1000, { ru: 'Пятка', en: 'Pyatka' }],
-  [2000, { ru: 'Бычок', en: 'Bychok' }],
-  [3500, { ru: 'Чинарик', en: 'Chinarik' }],
-  [5000, { ru: 'Козья ножка', en: 'Kozya Nozhka' }],
-  [10000, { ru: 'Чиновник', en: 'Chinovnik' }],
+  [50, 'tyapka', { ru: 'Тяпка', en: 'Tyapka' }],
+  [100, 'lyapka', { ru: 'Ляпка', en: 'Lyapka' }],
+  [300, 'faska', { ru: 'Фаска', en: 'Faska' }],
+  [600, 'khapka', { ru: 'Хапка', en: 'Khapka' }],
+  [1000, 'pyatka', { ru: 'Пятка', en: 'Pyatka' }],
+  [2000, 'bychok', { ru: 'Бычок', en: 'Bychok' }],
+  [3500, 'chinarik', { ru: 'Чинарик', en: 'Chinarik' }],
+  [5000, 'nozhka', { ru: 'Козья ножка', en: 'Kozya Nozhka' }],
+  [10000, 'chinovnik', { ru: 'Чиновник', en: 'Chinovnik' }],
 ];
 const rankOf = n => RANKS.filter(r => r[0] <= n).pop();

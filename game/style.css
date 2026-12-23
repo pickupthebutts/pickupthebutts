@@ -36,6 +36,11 @@ html,body{height:100%;overflow:hidden;background:#8b8b89}
 #prize div{display:grid;gap:5px}
 #prize b{font-size:20px;font-weight:600}
 #prize span{color:var(--muted)}
+#prize .with{display:flex;align-items:center;gap:8px}
+#prize .with img{width:34px;height:34px}
+#rank{display:inline-flex;align-items:center;gap:7px;margin-left:6px;vertical-align:middle}
+#rank[hidden]{display:none}
+#rank img{width:28px;height:28px;margin:-5px 0}
 #rooms{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;max-width:calc(100vw - 16px)}
 #rooms button{display:grid;justify-items:center;gap:5px;width:78px;padding:5px 2px 6px;border-radius:6px;font-size:13px;color:var(--muted)}
 #rooms img{width:52px;height:38px;object-fit:cover;border-radius:4px;border:1.5px solid var(--line)}

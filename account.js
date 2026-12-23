@@ -39,7 +39,7 @@ if (FIREBASE) start();
 async function start() {
   const $ = id => document.getElementById(id);
   const button = $('account'), dialog = $('cabinet'), page = $('profile');
-  let user, registration = false, said = '', busy = false;
+  let user, ready = false, registration = false, said = '', busy = false;
 
   // Окно входа
   dialog.querySelector('[data-t=soon]').outerHTML = `<div id="signin">
@@ -87,6 +87,7 @@ async function start() {
   const read = key => { try { return localStorage.getItem(key) ?? memory[key]; } catch { return memory[key]; } };
   const write = (key, value) => { memory[key] = value; try { localStorage.setItem(key, value); } catch {} };
   const device = () => { let id = read('device'); if (!id) write('device', id = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('')); return id; };
+  const recall = key => { try { return JSON.parse(read(key)); } catch { return null; } };
   const load = () => { try { return JSON.parse(read('score.' + user.uid)) || {}; } catch { return {}; } };
   const show = () => { document.dispatchEvent(new CustomEvent('score', { detail: user ? total() : sum(guest) })); if (page) drawPage(); };
   function count(room, n = 1) {
@@ -98,8 +99,12 @@ async function start() {
   }
   document.addEventListener('butt', e => count(e.detail));
 
+  // Сервис входа отвечает не сразу. До ответа показываем того, кто был здесь в прошлый раз, а не «Войдите».
+  user = recall('player') || undefined;
+  if (user) { own = load(); others = recall('others.' + user.uid) || {}; window.signedIn = true; }
+
   function drawPage() {
-    $('guest').hidden = !!user; $('member').hidden = !user;
+    $('guest').hidden = !!user || !ready; $('member').hidden = !user; $('logout').disabled = !ready;
     if (!user) return;
     $('who').textContent = user.displayName || user.email || '';
     drawAwards(total());
@@ -108,8 +113,10 @@ async function start() {
   }
   function drawAwards(n) {
     const rank = rankOf(n), next = RANKS.find(r => r[0] > n), lang = I18N.lang;
-    $('rank').textContent = rank ? rank[1][lang] : I18N.t('noRank');
-    $('next').textContent = next ? `${next[1][lang]}: ${I18N.t('left')} ${(next[0] - n).toLocaleString(lang)}` : '';
+    $('rank').textContent = rank ? rank[2][lang] : I18N.t('noRank');
+    $('rank-pic').hidden = !rank;
+    if (rank) $('rank-pic').src = new URL(`./assets/rank-${rank[1]}.webp`, import.meta.url).href;
+    $('next').textContent = next ? `${next[2][lang]}: ${I18N.t('left')} ${(next[0] - n).toLocaleString(lang)}` : '';
     $('got').textContent = `${AWARDS.filter(a => a[0] <= n).length} / ${AWARDS.length}`;
     $('awards').replaceChildren(...AWARDS.map(([need, id, name]) => {
       const li = document.createElement('li'), img = new Image(), b = document.createElement('b'), small = document.createElement('span');
@@ -123,17 +130,19 @@ async function start() {
     }));
   }
   I18N.onChange(draw);
+  if (user) show();
 
   let A, F, auth, db;
   try {
     const [App, AuthSdk, StoreSdk] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${SDK}${n}.js`)));
     A = AuthSdk; F = StoreSdk;
     const app = App.initializeApp(FIREBASE);
-    auth = A.getAuth(app); db = F.getFirestore(app);
-  } catch (e) { console.warn('account:', e.code || e.message); say('offline'); return; }
+    auth = A.initializeAuth(app, { persistence: [A.browserLocalPersistence, A.indexedDBLocalPersistence], popupRedirectResolver: A.browserPopupRedirectResolver });
+    db = F.getFirestore(app);
+  } catch (e) { console.warn('account:', e.code || e.message); ready = !user; draw(); say('offline'); return; }
 
   async function send() {
-    if (!user || !dirty || sending) return;
+    if (!user || !ready || !dirty || sending) return;
     const uid = user.uid;
     sending = true; dirty = false;
     try { await F.setDoc(F.doc(db, 'players', uid, 'devices', device()), own); }
@@ -144,8 +153,10 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
 
   A.onAuthStateChanged(auth, next => {
-    stop?.(); user = next; window.signedIn = !!user; others = {}; own = {}; cloud = false;
+    stop?.(); user = next; ready = true; window.signedIn = !!user; others = {}; own = {}; cloud = false;
+    write('player', JSON.stringify(user && { uid: user.uid, displayName: user.displayName, email: user.email }));
     if (user) {
+      others = recall('others.' + user.uid) || {};
       own = load();
       for (const r of ROOMS) if (guest[r]) { count(r, guest[r]); delete guest[r]; } // собранное до входа не пропадает
       const uid = user.uid;
@@ -153,6 +164,7 @@ async function start() {
         if (user?.uid !== uid) return;
         others = {};
         for (const d of snap.docs) if (d.id !== device()) others[d.id] = d.data();
+        write('others.' + uid, JSON.stringify(others));
         if (!cloud && !snap.metadata.fromCache) { // первая сверка с сервером: что не доехало в прошлый раз, отправляем
           cloud = true;
           const mine = snap.docs.find(d => d.id === device())?.data() || {};
