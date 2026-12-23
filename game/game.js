@@ -400,7 +400,7 @@ function spawnRoach(room) {
   img.src = '../assets/roach.png';
   el.append(img);
   const now = Date.now();
-  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(80, 260), last: performance.now(), speed: 9200 };
+  const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(80, 260), last: performance.now(), speed: 3000 };
   const hit = () => {
     if (!roach) return;
     rustle();
