@@ -7,9 +7,11 @@ const MIN_EMPTY = 1000, MAX_EMPTY = 7850; // запас на шаг провер
 const FIRST_MIN = 3, FIRST_MAX = 6;
 // Пока комната закрыта, в ней незаметно появляется 1–2 окурка с паузами 3–12 секунд.
 const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
-// Кристаллы: пять штук нужно собрать за GRAB_TIME, тогда на BOOST_TIME окурки появляются в BOOST раз чаще.
-// Они появляются на случайном счёте в окнах CRYSTAL_RANGES, то есть после наград на 50, 100 и 150; пока идёт сбор и ускорение, комнаты не листаются.
-const CRYSTALS = 5, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]];
+// Кристаллы: первые три партии в окнах 55–65, 105–115 и 155–165, затем всю игру раз в 250–350 окурков.
+// Каждое 5-е появление добавляет +1 кристалл до 10 штук; на сбор всегда 3 секунды, успех даёт ×10 на 5 секунд.
+// Один раз за игру после случайного успешного сбора вместо ускорения на 3 секунды появляется вид в дверной глазок.
+const CRYSTALS = 5, CRYSTAL_MAX = 10, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, PEEPHOLE_TIME = 3000;
+const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250, CRYSTAL_MAX_GAP = 350;
 // Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
 // Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
@@ -84,9 +86,9 @@ const FLAT = {
 const $ = id => document.getElementById(id);
 const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
-const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт появления каждой партии кристаллов
+const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт первых трёх появлений кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost, toothQuest, packBoost, roach; // бонусы: кристаллы, выбитые зубы (режим пачки), таракан
+let quest, boost, peephole, toothQuest, packBoost, roach; // бонусы: кристаллы, глазок, выбитые зубы (режим пачки), таракан
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -177,10 +179,25 @@ function closest(room, e) {
   return room.butts.map(o => [far(o), o]).sort((a, b) => a[0] - b[0])[0]?.[1];
 }
 
-// Кристаллы появляются на счёте из окон 55–65, 105–115 и 155–165, то есть после наград на 50, 100 и 150; сколько появлений уже было, хранится в памяти браузера.
-let cdone = 0;
-try { cdone = +localStorage.getItem('crystals-done') || 0; } catch {}
-const saveCrystals = () => { try { localStorage.setItem('crystals-done', cdone); } catch {} };
+// Кристаллы: первые 3 раза в окнах 55–65, 105–115, 155–165, затем всю игру раз в 250–350 окурков.
+let cdone = 0, crystalNext = 0, cgrabs = 0, peepholeAt = 0, peepholeDone = 0;
+try {
+  cdone = +localStorage.getItem('crystals-done') || 0;
+  crystalNext = +localStorage.getItem('crystals-next') || 0;
+  cgrabs = +localStorage.getItem('crystals-grabs') || 0;
+  peepholeAt = +localStorage.getItem('peephole-at') || 0;
+  peepholeDone = +localStorage.getItem('peephole-done') || 0;
+} catch {}
+const saveCrystals = () => {
+  try {
+    localStorage.setItem('crystals-done', cdone);
+    localStorage.setItem('crystals-next', crystalNext);
+    localStorage.setItem('crystals-grabs', cgrabs);
+    localStorage.setItem('peephole-at', peepholeAt);
+    localStorage.setItem('peephole-done', peepholeDone);
+  } catch {}
+};
+if (!peepholeAt) { peepholeAt = Math.floor(rnd(2, 5)); saveCrystals(); }
 let toothNext = 0;
 try { toothNext = +localStorage.getItem('teeth-next') || 0; } catch {}
 const saveTeeth = () => { try { localStorage.setItem('teeth-next', toothNext); } catch {} };
@@ -190,12 +207,13 @@ try { roachNext = +localStorage.getItem('roach-next-v2') || 0; } catch {}
 const saveRoach = () => { try { localStorage.setItem('roach-next-v2', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
-// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png и pile.png.
+// Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp.
 const CRYSTAL_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,4 78,34 62,96 38,96 22,34" fill="#7b6cff" stroke="#2e2923" stroke-width="3" stroke-linejoin="round"/><polygon points="22,34 50,4 50,60 38,96" fill="#5b4ee0"/><polygon points="50,4 78,34 50,60" fill="#c9c2ff"/><polygon points="50,60 78,34 62,96" fill="#8f83ff"/></svg>';
 const TOOTH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18C18 28 20 50 26 68C30 82 36 92 42 90C47 88 47 72 50 72C53 72 53 88 58 90C64 92 70 82 74 68C80 50 82 28 74 18C66 10 56 14 50 18C44 14 34 10 26 18Z" fill="#fbf8f0" stroke="#2e2923" stroke-width="4" stroke-linejoin="round"/><path d="M32 24C37 21 43 22 47 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/><path d="M68 24C63 21 57 22 53 26" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round"/></svg>';
 const PACK_SVG = '<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="4" y="4" width="72" height="112" rx="7" fill="#f7f9fc" stroke="#1b3a6b" stroke-width="4"/><path d="M6 34H74V110C74 112 72 114 70 114H10C8 114 6 112 6 110Z" fill="#1d5fa7"/><path d="M6 34L40 46L74 34V42L40 54L6 42Z" fill="#63a8e8"/><text x="40" y="25" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#1b3a6b">Winston</text><text x="40" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="10" fill="#ffffff" letter-spacing=".8">LEGEND</text><text x="40" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="11" fill="#b7dcff" letter-spacing="1">BLUE</text><text x="40" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="11" fill="#ffffff">+20</text></svg>';
 const ROACH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#3b2112" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M44 24Q32 8 18 4"/><path d="M56 24Q68 8 82 4"/><path d="M36 42L14 34"/><path d="M64 42L86 34"/><path d="M34 56L10 56"/><path d="M66 56L90 56"/><path d="M36 70L16 82"/><path d="M64 70L84 82"/></g><ellipse cx="50" cy="60" rx="19" ry="29" fill="#6e3b1e" stroke="#2e170a" stroke-width="3"/><ellipse cx="50" cy="34" rx="13" ry="11" fill="#4f2913" stroke="#2e170a" stroke-width="3"/><path d="M37 52Q50 58 63 52M35 64Q50 70 65 64" stroke="#4a2510" stroke-width="2.5" fill="none"/></svg>';
 const PILE_SVG = '<svg viewBox="0 0 100 80" aria-hidden="true"><g stroke="#2e2923" stroke-width="2.5" stroke-linejoin="round"><g transform="rotate(-18 50 42)"><rect x="14" y="34" width="44" height="12" rx="3" fill="#f5f0e6"/><rect x="58" y="34" width="24" height="12" rx="2" fill="#d99142"/></g><g transform="rotate(16 50 46)"><rect x="18" y="42" width="42" height="12" rx="3" fill="#eee8dc"/><rect x="60" y="42" width="22" height="12" rx="2" fill="#d28538"/></g><g transform="rotate(-5 50 30)"><rect x="20" y="24" width="40" height="12" rx="3" fill="#faf6ee"/><rect x="60" y="24" width="22" height="12" rx="2" fill="#e09a4b"/></g></g><circle cx="78" cy="62" r="15" fill="#2e2923"/><text x="78" y="67" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="13" fill="#f6f0e3">+10</text></svg>';
+const PEEPHOLE_SVG = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><clipPath id="ph-lens"><circle cx="500" cy="500" r="415"/></clipPath><radialGradient id="ph-bulb" cx="50%" cy="22%" r="55%"><stop offset="0%" stop-color="#ffe7a8" stop-opacity=".85"/><stop offset="45%" stop-color="#a89872" stop-opacity=".22"/><stop offset="100%" stop-color="#141815" stop-opacity=".75"/></radialGradient><radialGradient id="ph-vig" cx="50%" cy="50%" r="50%"><stop offset="68%" stop-color="#000" stop-opacity="0"/><stop offset="92%" stop-color="#000" stop-opacity=".68"/><stop offset="100%" stop-color="#000" stop-opacity=".96"/></radialGradient></defs><rect width="1000" height="1000" fill="#090909"/><g clip-path="url(#ph-lens)"><rect x="60" y="60" width="880" height="880" fill="#b7b29c"/><path d="M60 490 Q500 455 940 490 L940 940 L60 940 Z" fill="#4f6c56"/><path d="M120 495 Q165 535 140 610 L175 625 Q195 555 215 505 Z" fill="#9a9580" opacity=".55"/><path d="M760 492 Q805 550 785 645 L830 650 Q845 565 820 495 Z" fill="#8b8875" opacity=".48"/><path d="M240 210 L265 260 L248 310 M725 180 L705 245 L730 285 M490 120 L510 190" stroke="#7d7a69" stroke-width="4" fill="none" opacity=".6"/><rect x="135" y="290" width="165" height="390" rx="4" fill="#5e4332" stroke="#3c2a1e" stroke-width="8"/><text x="218" y="395" text-anchor="middle" font-family="monospace" font-weight="700" font-size="38" fill="#d8c8a2">47</text><path d="M720 680 L940 560 L940 940 L720 940 Z" fill="#6b6d68"/><path d="M730 680 L930 570 M760 663 L760 880 M820 630 L820 860 M880 597 L880 840" stroke="#2d3330" stroke-width="10"/><rect x="478" y="135" width="44" height="22" rx="4" fill="#3a3a35"/><circle cx="500" cy="175" r="24" fill="#fff1c4"/><g id="cop-right" transform="translate(565,335)"><ellipse cx="95" cy="90" rx="54" ry="62" fill="#d9b498"/><path d="M36 62 Q95 22 154 62 L148 84 Q95 66 42 84 Z" fill="#1b2638"/><ellipse cx="95" cy="48" rx="64" ry="22" fill="#23334d"/><rect x="86" y="42" width="18" height="22" rx="4" fill="#d4af37"/><path d="M35 162 Q95 135 155 162 L195 390 L0 390 Z" fill="#1e2a3d"/><path d="M84 152 L95 255 L106 152 Z" fill="#111824"/><rect x="35" y="162" width="38" height="16" rx="3" fill="#2f4363" stroke="#d4af37" stroke-width="2"/><rect x="117" y="162" width="38" height="16" rx="3" fill="#2f4363" stroke="#d4af37" stroke-width="2"/><ellipse cx="75" cy="86" rx="6" ry="5" fill="#1f1b18"/><ellipse cx="115" cy="86" rx="6" ry="5" fill="#1f1b18"/><path d="M80 118 Q95 112 110 118" stroke="#6b4a3a" stroke-width="4" fill="none"/></g><g id="cop-left" transform="translate(310,305)"><ellipse cx="115" cy="105" rx="64" ry="74" fill="#e1bc9f"/><path d="M44 70 Q115 20 186 70 L178 96 Q115 74 52 96 Z" fill="#182233"/><ellipse cx="115" cy="54" rx="78" ry="27" fill="#22324c"/><rect x="104" y="46" width="22" height="26" rx="5" fill="#e0bc44"/><path d="M40 190 Q115 158 190 190 L240 480 L-10 480 Z" fill="#1b2638"/><path d="M100 176 L115 300 L130 176 Z" fill="#0f1520"/><rect x="42" y="190" width="46" height="18" rx="3" fill="#2c3f5e" stroke="#e0bc44" stroke-width="2.5"/><rect x="142" y="190" width="46" height="18" rx="3" fill="#2c3f5e" stroke="#e0bc44" stroke-width="2.5"/><rect x="146" y="255" width="42" height="26" rx="4" fill="#b8c4d4" opacity=".8"/><ellipse cx="90" cy="100" rx="7" ry="6" fill="#1c1815"/><ellipse cx="140" cy="100" rx="7" ry="6" fill="#1c1815"/><path d="M96 138 Q115 130 134 138" stroke="#75503e" stroke-width="5" fill="none"/></g><rect x="60" y="60" width="880" height="880" fill="url(#ph-bulb)"/><rect x="60" y="60" width="880" height="880" fill="url(#ph-vig)"/></g><circle cx="500" cy="500" r="415" fill="none" stroke="#222" stroke-width="26"/><circle cx="500" cy="500" r="402" fill="none" stroke="#444" stroke-width="4"/></svg>';
 
 const cStyle = document.createElement('style');
 cStyle.textContent = `
@@ -215,13 +233,16 @@ cStyle.textContent = `
 @keyframes cr-take{to{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
 #rooms.locked{opacity:.35;pointer-events:none}
 #crystal-timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 16px;border-radius:999px;background:#2e2923;color:#f6f0e3;font:600 18px/1.2 Onest,system-ui,sans-serif;pointer-events:none}
-#crystal-timer[hidden]{display:none}`;
+#crystal-timer[hidden]{display:none}
+#peephole{position:absolute;inset:0;z-index:55;background:#090909;pointer-events:all;opacity:1;transition:opacity .35s ease-out}
+#peephole.gone{opacity:0;pointer-events:none}
+#peephole img,#peephole svg{display:block;width:100%;height:100%;object-fit:cover}`;
 document.head.append(cStyle);
 const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;
 document.body.append(cTimer);
 const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
-const locked = () => !!(quest && quest.started || boost || toothQuest && toothQuest.started || packBoost || roach); // пока идёт сбор и бонус, из комнаты не уйти
+const locked = () => !!(quest && quest.started || boost || peephole || toothQuest && toothQuest.started || packBoost || roach); // пока идёт сбор, бонус или глазок, из комнаты не уйти
 const syncLock = () => nav.classList.toggle('locked', locked());
 
 // Каждый следующий предмет ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
@@ -239,9 +260,12 @@ function spreadSpots(room, len, n) {
   }
   return list;
 }
-function spawnCrystals(room) {
+function crystalBatchSize(n) { // 1–4 → 5, 5–9 → 6, 10–14 → 7, 15–19 → 8, 20–24 → 9, 25+ → 10
+  return Math.min(CRYSTAL_MAX, CRYSTALS + Math.floor(n / 5));
+}
+function spawnCrystals(room, n = CRYSTALS) {
   const len = buttLength() * .6, list = [];
-  for (const spot of spreadSpots(room, len, CRYSTALS)) {
+  for (const spot of spreadSpots(room, len, n)) {
     const el = document.createElement('button'), img = new Image(), c = { ...spot, el };
     el.type = 'button'; el.className = 'crystal';
     el.setAttribute('aria-label', I18N.lang === 'ru' ? 'Кристалл' : 'Crystal');
@@ -256,6 +280,19 @@ function spawnCrystals(room) {
   }
   if (list.length) quest = { room, list, left: list.length, started: 0 };
 }
+function showPeephole() {
+  const el = document.createElement('div'), img = new Image();
+  el.id = 'peephole';
+  img.alt = I18N.lang === 'ru' ? 'Вид через дверной глазок: на лестничной площадке ждут полицейские' : 'View through a door peephole: police officers waiting on the landing';
+  img.draggable = false;
+  img.onerror = () => { el.innerHTML = PEEPHOLE_SVG; };
+  img.src = '../assets/peephole.webp';
+  el.append(img);
+  view.append(el);
+  peephole = { el, until: Date.now() + PEEPHOLE_TIME };
+  cTimer.hidden = true;
+  syncLock();
+}
 function grab(c) {
   if (!quest || c.taken) return;
   c.taken = true;
@@ -264,6 +301,14 @@ function grab(c) {
   if (!quest.started) { quest.started = Date.now(); syncLock(); }
   if (--quest.left > 0) return;
   quest = null;
+  cgrabs++;
+  if (!peepholeDone && cgrabs >= peepholeAt) {
+    peepholeDone = 1;
+    saveCrystals();
+    showPeephole();
+    return;
+  }
+  saveCrystals();
   boost = { until: Date.now() + BOOST_TIME };
   plan();
   syncLock();
@@ -275,15 +320,35 @@ function failQuest() {
   cTimer.hidden = true;
   syncLock();
 }
-function checkCrystals() { // если сразу пропущено несколько порогов, кристаллы появятся один раз
-  if (quest || boost || toothQuest || packBoost || roach) return;
-  const k = CRYSTAL_AT.filter(t => count >= t).length;
-  if (k <= cdone) return;
-  cdone = k;
+function checkCrystals() {
+  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
+  if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
+  if (cdone < CRYSTAL_AT.length) {
+    if (count < CRYSTAL_AT[cdone]) return;
+    cdone++;
+    if (cdone >= CRYSTAL_AT.length) crystalNext = count + Math.floor(rnd(CRYSTAL_MIN_GAP, CRYSTAL_MAX_GAP + 1));
+    saveCrystals();
+    spawnCrystals(ROOMS[current], crystalBatchSize(cdone));
+    return;
+  }
+  if (!crystalNext) { crystalNext = count + Math.floor(rnd(CRYSTAL_MIN_GAP, CRYSTAL_MAX_GAP + 1)); saveCrystals(); return; }
+  if (count < crystalNext) return;
+  cdone++;
+  crystalNext = count + Math.floor(rnd(CRYSTAL_MIN_GAP, CRYSTAL_MAX_GAP + 1));
   saveCrystals();
-  spawnCrystals(ROOMS[current]);
+  spawnCrystals(ROOMS[current], crystalBatchSize(cdone));
 }
 function tickCrystals(now) {
+  if (peephole) {
+    if (now >= peephole.until) {
+      const el = peephole.el;
+      peephole = null;
+      el.classList.add('gone');
+      setTimeout(() => el.remove(), 380);
+      syncLock();
+    }
+    return;
+  }
   if (quest && quest.started) {
     const left = quest.started + GRAB_TIME - now;
     if (left <= 0) failQuest(); else showTimer('✦ ' + (left / 1000).toFixed(1));
@@ -333,7 +398,7 @@ function failToothQuest() {
   syncLock();
 }
 function checkTeeth() {
-  if (quest || boost || toothQuest || packBoost || roach) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
   if (count < toothNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не пересекаем с наградой
   toothNext = count + Math.floor(rnd(TOOTH_MIN_GAP, TOOTH_MAX_GAP + 1));
@@ -455,7 +520,7 @@ function endRoach() {
   syncLock();
 }
 function checkRoach() {
-  if (quest || boost || toothQuest || packBoost || roach) return;
+  if (quest || boost || peephole || toothQuest || packBoost || roach) return;
   if (count < roachNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не сливаем с наградой
   roachNext = count + Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1));
