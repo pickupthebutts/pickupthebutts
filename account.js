@@ -158,11 +158,12 @@ async function start() {
       const li = document.createElement('li'), img = new Image(), b = document.createElement('b'), small = document.createElement('span');
       const isNext = nextRank && nextRank[0] === need;
       const locked = need > n;
+      const secret = id === 'daddy' && locked;
       img.src = new URL(`./assets/rank-${id}.webp`, import.meta.url).href;
       img.alt = ''; img.loading = 'lazy';
       li.classList.toggle('locked', locked && !isNext);
       li.classList.toggle('next-rank', !!isNext);
-      b.textContent = (!locked || isNext) ? name[lang] : '?';
+      b.textContent = secret ? '???' : (!locked || isNext) ? name[lang] : '?';
       small.textContent = isNext ? `${lang === 'ru' ? 'Следующий' : 'Next'} · ${need.toLocaleString(lang)}` : need.toLocaleString(lang);
       li.append(img, b, small);
       return li;
@@ -225,7 +226,7 @@ async function start() {
     $('rank').textContent = rank ? rank[2][lang] : I18N.t('noRank');
     $('rank-pic').hidden = !rank;
     if (rank) $('rank-pic').src = new URL(`./assets/rank-${rank[1]}.webp`, import.meta.url).href;
-    $('next').textContent = next ? `${next[2][lang]}: ${I18N.t('left')} ${(next[0] - n).toLocaleString(lang)}` : '';
+    $('next').textContent = next ? `${next[1] === 'daddy' ? '???' : next[2][lang]}: ${I18N.t('left')} ${(next[0] - n).toLocaleString(lang)}` : '';
     $('got').textContent = `${AWARDS.filter(a => a[0] <= n).length} / ${AWARDS.length}`;
     $('awards').replaceChildren(...AWARDS.map(([need, id, name]) => {
       const li = document.createElement('li'), img = new Image(), b = document.createElement('b'), small = document.createElement('span');
