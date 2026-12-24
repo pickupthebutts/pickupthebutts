@@ -321,9 +321,9 @@ cStyle.textContent = `
 #peephole{position:absolute;inset:0;z-index:55;background:#090909;pointer-events:all;opacity:1;transition:opacity .35s ease-out}
 #peephole.gone{opacity:0;pointer-events:none}
 #peephole img,#peephole svg{display:block;width:100%;height:100%;object-fit:cover}
-#find-scene{position:fixed;inset:0;z-index:90;background:#000;pointer-events:all;opacity:1;transition:opacity .3s ease-out}
+#find-scene{position:fixed;inset:0;width:100vw;height:100dvh;z-index:90;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:all;opacity:1;transition:opacity .3s ease-out}
 #find-scene.gone{opacity:0;pointer-events:none}
-#find-scene img{display:block;width:100%;height:100%;object-fit:contain}`;
+#find-scene img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}`;
 document.head.append(cStyle);
 const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;

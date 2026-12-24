@@ -102,7 +102,7 @@ const FINDS = {
     ['biomaterials', 150, '🧪', { ru: 'Биоматериалы', en: 'Biomaterials' }],
     ['lighter', 10, '🔥', { ru: 'Зажигалка', en: 'Lighter' }],
     ['vaseline', 25, '🧴', { ru: 'Вазелин', en: 'Vaseline' }],
-    ['naloxone', 0, '💉', { ru: 'Налоксон', en: 'Naloxone' }, { scene: 'scene-naloxone', ms: 1500 }],
+    ['naloxone', 0, '💉', { ru: 'Налоксон', en: 'Naloxone' }, { scene: 'scene-naloxone', ms: 3000 }],
     ['red-wine', 150, '🍷', { ru: 'Бокал красного вина', en: 'Glass of red wine' }],
     ['vibrator', 5, '⚡', { ru: 'Вибратор', en: 'Vibrator' }],
     ['bath-eye', -50, '👁️', { ru: 'Человеческий глаз', en: 'Human eye' }],
