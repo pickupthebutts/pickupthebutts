@@ -98,7 +98,7 @@ const view = $('view'), stage = $('stage'), nav = $('rooms');
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CRYSTAL_AT = CRYSTAL_RANGES.map(([a, b]) => Math.floor(rnd(a, b + 1))); // счёт первых трёх появлений кристаллов
 let current, count = 0, scale = 1, turned = false, vw = 0, vh = 0, topY = 0, ox = 0, oy = 0, bag = [], due = 0;
-let quest, boost, peephole, toothQuest, packBoost, roach, warnPack, roomFind, findScene; // бонусы, коллекционная пачка, находка и полноэкранная сцена
+let quest, boost, peephole, toothQuest, packBoost, roach, warnPack, roomFind, findScene, finale; // бонусы, пачка, находка, сцены и финал 19 999
 
 for (const [id, r] of Object.entries(ROOMS)) {
   r.blocks = r.blocks.map(([a, b, c, d]) => [(a - (r.ox || 0)) / r.bw * W, (b - (r.oy || 0)) / r.bh * H, (c - (r.ox || 0)) / r.bw * W, (d - (r.oy || 0)) / r.bh * H]);
@@ -291,6 +291,7 @@ const PACK_SVG = '<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="4" y="4"
 const ROACH_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#3b2112" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M44 24Q32 8 18 4"/><path d="M56 24Q68 8 82 4"/><path d="M36 42L14 34"/><path d="M64 42L86 34"/><path d="M34 56L10 56"/><path d="M66 56L90 56"/><path d="M36 70L16 82"/><path d="M64 70L84 82"/></g><ellipse cx="50" cy="60" rx="19" ry="29" fill="#6e3b1e" stroke="#2e170a" stroke-width="3"/><ellipse cx="50" cy="34" rx="13" ry="11" fill="#4f2913" stroke="#2e170a" stroke-width="3"/><path d="M37 52Q50 58 63 52M35 64Q50 70 65 64" stroke="#4a2510" stroke-width="2.5" fill="none"/></svg>';
 const PILE_SVG = '<svg viewBox="0 0 100 80" aria-hidden="true"><g stroke="#2e2923" stroke-width="2.5" stroke-linejoin="round"><g transform="rotate(-18 50 42)"><rect x="14" y="34" width="44" height="12" rx="3" fill="#f5f0e6"/><rect x="58" y="34" width="24" height="12" rx="2" fill="#d99142"/></g><g transform="rotate(16 50 46)"><rect x="18" y="42" width="42" height="12" rx="3" fill="#eee8dc"/><rect x="60" y="42" width="22" height="12" rx="2" fill="#d28538"/></g><g transform="rotate(-5 50 30)"><rect x="20" y="24" width="40" height="12" rx="3" fill="#faf6ee"/><rect x="60" y="24" width="22" height="12" rx="2" fill="#e09a4b"/></g></g><circle cx="78" cy="62" r="15" fill="#2e2923"/><text x="78" y="67" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="13" fill="#f6f0e3">+10</text></svg>';
 const PEEPHOLE_SVG = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><clipPath id="ph-lens"><circle cx="500" cy="500" r="415"/></clipPath><radialGradient id="ph-bulb" cx="50%" cy="22%" r="55%"><stop offset="0%" stop-color="#ffe7a8" stop-opacity=".85"/><stop offset="45%" stop-color="#a89872" stop-opacity=".22"/><stop offset="100%" stop-color="#141815" stop-opacity=".75"/></radialGradient><radialGradient id="ph-vig" cx="50%" cy="50%" r="50%"><stop offset="68%" stop-color="#000" stop-opacity="0"/><stop offset="92%" stop-color="#000" stop-opacity=".68"/><stop offset="100%" stop-color="#000" stop-opacity=".96"/></radialGradient></defs><rect width="1000" height="1000" fill="#090909"/><g clip-path="url(#ph-lens)"><rect x="60" y="60" width="880" height="880" fill="#b7b29c"/><path d="M60 490 Q500 455 940 490 L940 940 L60 940 Z" fill="#4f6c56"/><path d="M120 495 Q165 535 140 610 L175 625 Q195 555 215 505 Z" fill="#9a9580" opacity=".55"/><path d="M760 492 Q805 550 785 645 L830 650 Q845 565 820 495 Z" fill="#8b8875" opacity=".48"/><path d="M240 210 L265 260 L248 310 M725 180 L705 245 L730 285 M490 120 L510 190" stroke="#7d7a69" stroke-width="4" fill="none" opacity=".6"/><rect x="135" y="290" width="165" height="390" rx="4" fill="#5e4332" stroke="#3c2a1e" stroke-width="8"/><text x="218" y="395" text-anchor="middle" font-family="monospace" font-weight="700" font-size="38" fill="#d8c8a2">47</text><path d="M720 680 L940 560 L940 940 L720 940 Z" fill="#6b6d68"/><path d="M730 680 L930 570 M760 663 L760 880 M820 630 L820 860 M880 597 L880 840" stroke="#2d3330" stroke-width="10"/><rect x="478" y="135" width="44" height="22" rx="4" fill="#3a3a35"/><circle cx="500" cy="175" r="24" fill="#fff1c4"/><g id="cop-right" transform="translate(565,335)"><ellipse cx="95" cy="90" rx="54" ry="62" fill="#d9b498"/><path d="M36 62 Q95 22 154 62 L148 84 Q95 66 42 84 Z" fill="#1b2638"/><ellipse cx="95" cy="48" rx="64" ry="22" fill="#23334d"/><rect x="86" y="42" width="18" height="22" rx="4" fill="#d4af37"/><path d="M35 162 Q95 135 155 162 L195 390 L0 390 Z" fill="#1e2a3d"/><path d="M84 152 L95 255 L106 152 Z" fill="#111824"/><rect x="35" y="162" width="38" height="16" rx="3" fill="#2f4363" stroke="#d4af37" stroke-width="2"/><rect x="117" y="162" width="38" height="16" rx="3" fill="#2f4363" stroke="#d4af37" stroke-width="2"/><ellipse cx="75" cy="86" rx="6" ry="5" fill="#1f1b18"/><ellipse cx="115" cy="86" rx="6" ry="5" fill="#1f1b18"/><path d="M80 118 Q95 112 110 118" stroke="#6b4a3a" stroke-width="4" fill="none"/></g><g id="cop-left" transform="translate(310,305)"><ellipse cx="115" cy="105" rx="64" ry="74" fill="#e1bc9f"/><path d="M44 70 Q115 20 186 70 L178 96 Q115 74 52 96 Z" fill="#182233"/><ellipse cx="115" cy="54" rx="78" ry="27" fill="#22324c"/><rect x="104" y="46" width="22" height="26" rx="5" fill="#e0bc44"/><path d="M40 190 Q115 158 190 190 L240 480 L-10 480 Z" fill="#1b2638"/><path d="M100 176 L115 300 L130 176 Z" fill="#0f1520"/><rect x="42" y="190" width="46" height="18" rx="3" fill="#2c3f5e" stroke="#e0bc44" stroke-width="2.5"/><rect x="142" y="190" width="46" height="18" rx="3" fill="#2c3f5e" stroke="#e0bc44" stroke-width="2.5"/><rect x="146" y="255" width="42" height="26" rx="4" fill="#b8c4d4" opacity=".8"/><ellipse cx="90" cy="100" rx="7" ry="6" fill="#1c1815"/><ellipse cx="140" cy="100" rx="7" ry="6" fill="#1c1815"/><path d="M96 138 Q115 130 134 138" stroke="#75503e" stroke-width="5" fill="none"/></g><rect x="60" y="60" width="880" height="880" fill="url(#ph-bulb)"/><rect x="60" y="60" width="880" height="880" fill="url(#ph-vig)"/></g><circle cx="500" cy="500" r="415" fill="none" stroke="#222" stroke-width="26"/><circle cx="500" cy="500" r="402" fill="none" stroke="#444" stroke-width="4"/></svg>';
+const FELLINI_SVG = '<svg viewBox="0 0 220 240" aria-hidden="true"><g><ellipse cx="110" cy="222" rx="82" ry="38" fill="#1a1a1d"/><path d="M52 178 Q110 198 168 178 L156 238 L64 238 Z" fill="#c8372d"/><path d="M72 184 L82 238 M142 184 L132 238" stroke="#f2e6cf" stroke-width="6"/><ellipse cx="110" cy="126" rx="54" ry="60" fill="#e8c3a2" stroke="#2b1e16" stroke-width="3"/><path d="M56 112 Q48 124 58 138 M164 112 Q172 124 162 138" fill="#e8c3a2" stroke="#2b1e16" stroke-width="3"/><path d="M58 96 Q54 118 66 124 M162 96 Q166 118 154 124" fill="#d8d4ce" stroke="#6d6962" stroke-width="4" stroke-linecap="round"/><ellipse cx="110" cy="70" rx="92" ry="18" fill="#17171a"/><path d="M56 68 Q62 16 110 16 Q158 16 164 68 Z" fill="#1f1f24"/><path d="M58 60 Q110 68 162 60" stroke="#4a4845" stroke-width="5" fill="none"/><path d="M74 106 Q86 96 98 106 M122 106 Q134 96 146 106" stroke="#2b1e16" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M106 108 Q110 132 104 138 Q114 142 118 134" stroke="#b98b68" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M76 144 Q110 184 144 144 Q110 156 76 144 Z" fill="#6e1f1c" stroke="#2b1e16" stroke-width="3"/><path d="M84 148 Q110 158 136 148 L132 156 Q110 163 88 156 Z" fill="#fff"/></g></svg>';
 
 const cStyle = document.createElement('style');
 cStyle.textContent = `
@@ -323,13 +324,27 @@ cStyle.textContent = `
 #peephole img,#peephole svg{display:block;width:100%;height:100%;object-fit:cover}
 #find-scene{position:fixed;inset:0;width:100vw;height:100dvh;z-index:90;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:all;opacity:1;transition:opacity .3s ease-out}
 #find-scene.gone{opacity:0;pointer-events:none}
-#find-scene img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}`;
+#find-scene img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#prize.on{z-index:98}
+#finale{position:fixed;inset:0;width:100vw;height:100dvh;z-index:92;background:rgba(10,8,6,.36);overflow:hidden;pointer-events:all;opacity:1;transition:opacity .4s ease-out}
+#finale.gone{opacity:0;pointer-events:none}
+#finale canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fn-dog{position:absolute;bottom:24px;left:-140px;width:110px;height:110px;z-index:4;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4));animation:fn-dog-run 3.6s linear forwards}
+.fn-dog img{display:block;width:100%;height:100%;object-fit:contain}
+@keyframes fn-dog-run{0%{left:-130px;transform:translateY(0) rotate(-4deg)}15%{transform:translateY(-14px) rotate(5deg)}30%{transform:translateY(0) rotate(-4deg)}45%{transform:translateY(-12px) rotate(4deg)}52%{left:calc(100vw - 140px);transform:translateY(0) scaleY(1)}60%{left:calc(100vw - 140px);transform:translateY(14px) scaleY(.82) rotate(-8deg)}72%{left:calc(100vw - 140px);transform:translateY(14px) scaleY(.82) rotate(-8deg)}78%{left:calc(100vw - 130px);transform:translateY(-8px) scaleY(1) rotate(6deg)}100%{left:calc(100vw + 160px);transform:translateY(-14px) rotate(8deg)}}
+.fn-poop{position:absolute;bottom:20px;right:56px;font-size:44px;line-height:1;z-index:3;opacity:0;transform:scale(0);pointer-events:none;animation:fn-poop-pop .35s cubic-bezier(.2,1.5,.4,1) 2.25s forwards}
+@keyframes fn-poop-pop{to{opacity:1;transform:scale(1)}}
+.fn-fellini{position:absolute;bottom:-10px;left:12px;width:168px;height:184px;z-index:5;pointer-events:none;transform:translate(-130%,30%) rotate(-12deg);filter:drop-shadow(0 8px 16px rgba(0,0,0,.45));animation:fn-fellini-peek 2.1s ease-in-out 2.85s forwards}
+.fn-fellini img,.fn-fellini svg{display:block;width:100%;height:100%;object-fit:contain}
+.fn-laugh{position:absolute;top:-14px;right:-36px;padding:5px 11px;border-radius:14px;background:#fff;color:#1b1916;font:800 14px/1.1 Onest,system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25);transform:rotate(8deg);animation:fn-laugh-shake .22s ease-in-out infinite alternate}
+@keyframes fn-fellini-peek{0%{transform:translate(-130%,30%) rotate(-12deg)}20%{transform:translate(0,0) rotate(4deg)}78%{transform:translate(0,0) rotate(2deg)}100%{transform:translate(-130%,30%) rotate(-12deg)}}
+@keyframes fn-laugh-shake{from{transform:rotate(6deg) scale(1)}to{transform:rotate(12deg) scale(1.08)}}`;
 document.head.append(cStyle);
 const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;
 document.body.append(cTimer);
 const showTimer = s => { cTimer.hidden = false; cTimer.textContent = s; };
-const locked = () => !!(quest && quest.started || boost || peephole || findScene || toothQuest && toothQuest.started || packBoost || roach); // пока идёт сбор, бонус или полноэкранная сцена, из комнаты не уйти
+const locked = () => !!(finale || quest && quest.started || boost || peephole || findScene || toothQuest && toothQuest.started || packBoost || roach); // пока идёт сбор, бонус, сцена или финал, из комнаты не уйти
 const syncLock = () => nav.classList.toggle('locked', locked());
 
 // Каждый следующий предмет ставится в то из 150 случайных мест, которое дальше всего от уже стоящих.
@@ -399,6 +414,74 @@ function showFindScene(scene, ms, alt) {
   findScene = { el, until: Date.now() + ms };
   syncLock();
 }
+// Финал на 19 999 окурках: 5-секундная пауза, табличка награды, фейерверк, чихуахуа какает в углу, смеющийся Феллини.
+function runFinale(isTest = false) {
+  if (finale) return;
+  if (!isTest) { try { localStorage.setItem('finale-19999', '1'); } catch {} }
+  const el = document.createElement('div');
+  el.id = 'finale';
+  const cv = document.createElement('canvas');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const ctx = cv.getContext('2d');
+  const dog = document.createElement('div');
+  dog.className = 'fn-dog';
+  dog.innerHTML = '<img src="../assets/award-chihuahua.webp" alt="">';
+  const poop = document.createElement('div');
+  poop.className = 'fn-poop';
+  poop.textContent = '💩';
+  const fel = document.createElement('div');
+  fel.className = 'fn-fellini';
+  const fImg = new Image();
+  fImg.alt = 'Fellini';
+  fImg.onerror = () => { fImg.remove(); fel.insertAdjacentHTML('afterbegin', FELLINI_SVG); };
+  fImg.src = '../assets/fellini.webp';
+  const laugh = document.createElement('div');
+  laugh.className = 'fn-laugh';
+  laugh.textContent = I18N.lang === 'ru' ? 'ХА-ХА-ХА!' : 'HA-HA-HA!';
+  fel.append(fImg, laugh);
+  el.append(cv, dog, poop, fel);
+  document.body.append(el);
+  const colors = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#f72585', '#ff9f1c', '#ffffff'];
+  const sparks = [];
+  const burst = () => {
+    const cx = rnd(cv.width * .15, cv.width * .85), cy = rnd(cv.height * .12, cv.height * .55);
+    const col = colors[Math.random() * colors.length | 0];
+    for (let i = 0; i < 36; i++) {
+      const a = Math.PI * 2 * i / 36 + rnd(-.08, .08), sp = rnd(2.2, 7.2);
+      sparks.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, col, r: rnd(2.2, 4.2) });
+    }
+  };
+  burst(); burst();
+  const until = Date.now() + 5000;
+  let nextBurst = Date.now() + 420;
+  finale = { el, until };
+  syncLock();
+  const step = () => {
+    if (!finale) return;
+    const now = Date.now();
+    if (now >= nextBurst && now < until - 600) { burst(); nextBurst = now + rnd(350, 620); }
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy; s.vy += .08; s.vx *= .985; s.life -= .018;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = s.life;
+      ctx.fillStyle = s.col;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (now >= until) {
+      finale = null;
+      el.classList.add('gone');
+      setTimeout(() => el.remove(), 420);
+      syncLock();
+      plan();
+      return;
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 function grab(c) {
   if (!quest || c.taken) return;
   c.taken = true;
@@ -429,7 +512,7 @@ function failQuest() {
   syncLock();
 }
 function checkCrystals() {
-  if (quest || boost || peephole || findScene || toothQuest || packBoost || roach || roomFind) return;
+  if (quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || roomFind) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
   if (cdone < CRYSTAL_AT.length) {
     if (count < CRYSTAL_AT[cdone]) return;
@@ -521,7 +604,7 @@ function failToothQuest() {
   syncLock();
 }
 function checkTeeth() {
-  if (quest || boost || peephole || findScene || toothQuest || packBoost || roach || roomFind) return;
+  if (quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || roomFind) return;
   if (count < toothNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не пересекаем с наградой
   toothNext = count + Math.floor(rnd(TOOTH_MIN_GAP, TOOTH_MAX_GAP + 1));
@@ -652,7 +735,7 @@ function endRoach() {
   syncLock();
 }
 function checkRoach() {
-  if (quest || boost || peephole || findScene || toothQuest || packBoost || roach || roomFind) return;
+  if (quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || roomFind) return;
   if (count < roachNext) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return; // не сливаем с наградой
   roachNext = count + Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1));
@@ -744,7 +827,7 @@ function spawnWarnPack(room, id) {
   warnPack = { id, room, el };
 }
 function checkWarnPacks() {
-  if (warnPack || quest || boost || peephole || findScene || toothQuest || packBoost || roach || roomFind) return;
+  if (warnPack || quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || roomFind) return;
   if (typeof PACKS === 'undefined' || !packsPlan.length) return;
   if (packsLast && count < packsLast + PACK_MIN_COOLDOWN) return;
   const next = packsPlan.find(([id, at]) => !packsGot.includes(id) && count >= at);
@@ -802,7 +885,7 @@ function spawnRoomFind(roomId, id) {
 }
 function checkRoomFinds() {
   if (roomFind || !findsPlan.length) return;
-  if (quest || boost || peephole || findScene || toothQuest || packBoost || roach || warnPack) return;
+  if (quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || warnPack) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
   const next = findsPlan.find(([roomId, id, at]) => roomId === current && !findsGot.includes(id) && count >= at);
   if (next) spawnRoomFind(next[0], next[1]);
@@ -884,6 +967,11 @@ function congratulate(prev = count - 1) {
   box.classList.add('on');
   clearTimeout(prizeTimer);
   prizeTimer = setTimeout(() => { box.classList.remove('on'); setTimeout(preparePrize, 1000); }, 6000);
+  if (prev < 19999 && count >= 19999) {
+    let seen = false;
+    try { seen = !!localStorage.getItem('finale-19999'); } catch {}
+    if (!seen) runFinale();
+  }
 }
 
 const label = b => b.btn.setAttribute('aria-label', I18N.t('butt') + ': ' + b.type[3][I18N.lang]);
@@ -975,7 +1063,7 @@ function start(room) {
 // Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
 const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
 function tick() {
-  if (document.hidden) return;
+  if (document.hidden || finale) return;
   const now = Date.now(), left = due - now;
   tickCrystals(now);
   tickTeeth(now);
@@ -1151,10 +1239,16 @@ for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addE
 addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !document.fullscreenElement) setFull(false); });
 I18N.onChange(labelFull);
 
-// Тестовый параметр ?test=<id> или ?test=scene-<name> для быстрой проверки находок и сцен на телефоне.
+// Тестовый параметр ?test=<id|scene-*|19999> для быстрой проверки находок, сцен и финала на телефоне.
 const testParam = new URLSearchParams(location.search).get('test');
 if (testParam) setTimeout(() => {
-  if (testParam.startsWith('scene-')) showFindScene(testParam, 3000, testParam);
+  if (testParam === '19999') {
+    const saved = count;
+    count = 19999;
+    congratulate(19998);
+    count = saved;
+    runFinale(true);
+  } else if (testParam.startsWith('scene-')) showFindScene(testParam, 3000, testParam);
   else {
     const roomId = Object.keys(FINDS).find(r => FINDS[r].some(f => f[0] === testParam));
     if (roomId) { choose(roomId); spawnRoomFind(roomId, testParam); }
