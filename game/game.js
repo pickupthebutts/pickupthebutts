@@ -24,6 +24,14 @@ const HOLD = 420; // сколько сплющенный окурок лежит
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
 
+// Статистика бонусов для личного кабинета.
+let stats = {};
+try { stats = JSON.parse(localStorage.getItem('stats') || '{}') || {}; } catch {}
+const bumpStat = (key, n = 1) => {
+  stats[key] = (stats[key] || 0) + n;
+  try { localStorage.setItem('stats', JSON.stringify(stats)); } catch {}
+};
+
 // blocks — мебель, куда окурки не попадают: [x0, y0, x1, y1] в системе bw × bh.
 const ROOMS = {
   living: { name: { ru: 'Гостиная', en: 'Living room' }, bw: 1429, bh: 804, blocks: [[130,0,1155,226],[0,255,215,680],[1155,0,1429,302],[1285,355,1429,804],[945,595,1325,804]] },
@@ -364,6 +372,7 @@ function showPeephole() {
 function grab(c) {
   if (!quest || c.taken) return;
   c.taken = true;
+  bumpStat('crystals');
   c.el.classList.add('taken');
   setTimeout(() => c.el.remove(), 400);
   if (!quest.started) { quest.started = Date.now(); syncLock(); }
@@ -457,6 +466,7 @@ function spawnTeeth(room) {
 function grabTooth(t) {
   if (!toothQuest || t.taken) return;
   t.taken = true;
+  bumpStat('teeth');
   t.el.classList.add('taken');
   setTimeout(() => t.el.remove(), 400);
   if (!toothQuest.started) { toothQuest.started = Date.now(); syncLock(); }
@@ -513,6 +523,7 @@ function addPack(room, ttl = 0) {
   const take = () => {
     if (taken) return;
     taken = true;
+    bumpStat('packsBonus');
     el.classList.add('taken');
     rustle();
     const prev = count;
@@ -556,6 +567,7 @@ function spawnRoach(room) {
   const r = { room, el, len, x: start.x, y: start.y, tx: aim.x, ty: aim.y, a: Math.atan2(aim.y - start.y, aim.x - start.x), until: now + ROACH_TIME, turnAt: now + rnd(260, 550), last: performance.now(), speed: 3000 };
   const hit = () => {
     if (!roach) return;
+    bumpStat('roachHits');
     rustle();
     el.classList.add('hit');
     setTimeout(() => el.classList.remove('hit'), 140);
@@ -631,6 +643,7 @@ function addPile(room) {
   const take = () => {
     if (taken) return;
     taken = true;
+    bumpStat('piles');
     el.classList.add('taken');
     rustle();
     const prev = count;

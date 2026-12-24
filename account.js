@@ -106,22 +106,72 @@ async function start() {
   function drawPage() {
     $('guest').hidden = !!user || !ready; $('member').hidden = !user; $('logout').disabled = !ready;
     if (!user) return;
+    const n = total();
     $('who').textContent = user.displayName || user.email || '';
     drawFinds();
+    drawStats();
+    drawRanks(n);
     drawPacks();
-    drawAwards(total());
-    $('total').textContent = total().toLocaleString(I18N.lang);
+    drawAwards(n);
+    $('total').textContent = n.toLocaleString(I18N.lang);
     for (const r of ROOMS) $('n-' + r).textContent = ((own[r] || 0) + Object.values(others).reduce((s, o) => s + (o[r] || 0), 0)).toLocaleString(I18N.lang);
+  }
+  function collectedFinds() {
+    const got = new Set(recall('finds-got') || []);
+    const left = recall('asphalt-finds-left');
+    if (Array.isArray(left) && !got.size && typeof FINDS !== 'undefined') {
+      const leftSet = new Set(left);
+      for (const [id] of FINDS.asphalt) if (!leftSet.has(id)) got.add(id);
+    }
+    return got;
+  }
+  function drawStats() {
+    const box = $('stats');
+    if (!box) return;
+    const lang = I18N.lang;
+    const s = recall('stats') || {};
+    const findsCount = collectedFinds().size;
+    const totalFinds = typeof FINDS !== 'undefined' ? Object.values(FINDS).reduce((a, l) => a + l.length, 0) : 0;
+    const rows = [
+      [lang === 'ru' ? 'Собрано кристаллов' : 'Crystals collected', (s.crystals || 0).toLocaleString(lang)],
+      [lang === 'ru' ? 'Собрано выбитых зубов' : 'Teeth collected', (s.teeth || 0).toLocaleString(lang)],
+      [lang === 'ru' ? 'Попаданий по таракану' : 'Cockroach hits', (s.roachHits || 0).toLocaleString(lang)],
+      [lang === 'ru' ? 'Собрано пачек Winston (+20)' : 'Winston packs collected (+20)', (s.packsBonus || 0).toLocaleString(lang)],
+      [lang === 'ru' ? 'Собрано горок окурков (+10)' : 'Butt piles collected (+10)', (s.piles || 0).toLocaleString(lang)],
+      [lang === 'ru' ? 'Найдено находок' : 'Finds discovered', `${findsCount} / ${totalFinds}`],
+    ];
+    box.replaceChildren(...rows.map(([label, val]) => {
+      const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('b');
+      span.textContent = label;
+      b.textContent = val;
+      li.append(span, b);
+      return li;
+    }));
+  }
+  function drawRanks(n) {
+    const box = $('ranks');
+    if (!box) return;
+    const lang = I18N.lang;
+    const nextRank = RANKS.find(r => r[0] > n);
+    $('got-ranks').textContent = `${RANKS.filter(r => r[0] <= n).length} / ${RANKS.length}`;
+    box.replaceChildren(...RANKS.map(([need, id, name]) => {
+      const li = document.createElement('li'), img = new Image(), b = document.createElement('b'), small = document.createElement('span');
+      const isNext = nextRank && nextRank[0] === need;
+      const locked = need > n;
+      img.src = new URL(`./assets/rank-${id}.webp`, import.meta.url).href;
+      img.alt = ''; img.loading = 'lazy';
+      li.classList.toggle('locked', locked && !isNext);
+      li.classList.toggle('next-rank', !!isNext);
+      b.textContent = (!locked || isNext) ? name[lang] : '?';
+      small.textContent = isNext ? `${lang === 'ru' ? 'Следующий' : 'Next'} · ${need.toLocaleString(lang)}` : need.toLocaleString(lang);
+      li.append(img, b, small);
+      return li;
+    }));
   }
   function drawFinds() {
     if (typeof FINDS === 'undefined') return;
     const lang = I18N.lang;
-    const got = new Set(recall('finds-got') || []);
-    const left = recall('asphalt-finds-left');
-    if (Array.isArray(left) && !got.size) {
-      const leftSet = new Set(left);
-      for (const [id] of FINDS.asphalt) if (!leftSet.has(id)) got.add(id);
-    }
+    const got = collectedFinds();
     for (const r of ROOMS) {
       const box = $('finds-' + r);
       if (!box) continue;

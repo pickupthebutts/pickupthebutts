@@ -24,6 +24,8 @@ ul{list-style:none;padding:0}
 .finds .locked img{filter:brightness(0);opacity:.13}
 .finds .locked b{color:var(--muted)}
 .finds-empty{grid-column:1/-1;color:var(--muted);font-size:14px;text-align:left}
+#stats li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1.5px solid var(--line);font-size:15px}
+#stats b{font-weight:600;font-variant-numeric:tabular-nums}
 .acts{display:flex;align-items:center;gap:20px;margin-top:20px}
 #logout{height:44px;text-decoration:underline;text-underline-offset:3px}
 #logout:hover{color:var(--accent)}
@@ -35,14 +37,16 @@ ul{list-style:none;padding:0}
 #rank-pic[hidden]{display:none}
 #next{margin-left:auto;font-size:14px;color:var(--muted)}
 h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;font-weight:600}
-#got,#got-packs{font-weight:500;color:var(--muted)}
-#awards,#packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 12px}
-#awards li,#packs li{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:14px}
-#awards img{width:88px;height:88px}
+#got,#got-packs,#got-ranks{font-weight:500;color:var(--muted)}
+#awards,#packs,#ranks{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 12px}
+#awards li,#packs li,#ranks li{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:14px}
+#awards img,#ranks img{width:88px;height:88px;object-fit:contain}
 #packs img{width:64px;height:92px;object-fit:contain}
-#awards b,#packs b{font-weight:600}
-#awards span{margin-top:auto;font-size:13px;color:var(--muted)}
-#awards .locked img,#packs .locked img{filter:brightness(0);opacity:.13}
-#awards .locked b,#packs .locked b{color:var(--muted)}
+#awards b,#packs b,#ranks b{font-weight:600}
+#awards span,#ranks span{margin-top:auto;font-size:13px;color:var(--muted)}
+#awards .locked img,#packs .locked img,#ranks .locked img{filter:brightness(0);opacity:.13}
+#awards .locked b,#packs .locked b,#ranks .locked b{color:var(--muted)}
+#ranks .next-rank img{filter:brightness(0);opacity:.26}
+#ranks .next-rank b{color:var(--ink)}
 #account[hidden]{display:none}
 .back{display:flex;align-items:center;gap:7px;min-height:39px;padding:0 14px;white-space:nowrap}
