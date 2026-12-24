@@ -301,7 +301,8 @@ cStyle.textContent = `
 .pack,.pile,.wpack,.afind{z-index:5;transform:translate(-50%,-50%) rotate(var(--a,0rad));filter:drop-shadow(0 3px 6px rgba(0,0,0,.28));transition:transform .18s ease-out,opacity .22s ease-out}
 .wpack,.afind{z-index:6}
 .afind.taken{pointer-events:none;transform:translate(-50%,-50%) rotate(var(--a,0rad)) scale(1.4);opacity:0}
-.find-pop{position:fixed;z-index:75;transform:translate(-50%,-50%);padding:6px 14px;border-radius:999px;font:600 15px/1.2 Onest,system-ui,sans-serif;color:#fff;pointer-events:none;white-space:nowrap;animation:find-up 1.5s ease-out forwards}
+.find-tag{position:fixed;z-index:65;transform:translate(-50%,0);max-width:calc(100vw - 24px);padding:4px 10px;border-radius:999px;background:rgba(46,41,35,.9);color:#f6f0e3;font:600 13px/1.25 Onest,system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.25);transition:opacity .2s ease-out}
+.find-pop{position:fixed;z-index:75;transform:translate(-50%,-50%);max-width:calc(100vw - 24px);padding:6px 14px;border-radius:999px;font:600 15px/1.2 Onest,system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none;animation:find-up 1.5s ease-out forwards}
 .find-pop.plus{background:#2d6a4f}
 .find-pop.minus{background:#9b2226}
 @keyframes find-up{0%{opacity:0;transform:translate(-50%,-20%)}15%{opacity:1;transform:translate(-50%,-60%)}80%{opacity:1;transform:translate(-50%,-110%)}100%{opacity:0;transform:translate(-50%,-150%)}}
@@ -834,14 +835,26 @@ function checkWarnPacks() {
   if (next) spawnWarnPack(ROOMS[current], next[0]);
 }
 
-// Находки по локациям: плюс/минус к счёту или полноэкранная сцена; если уйти из локации, сдвигаются позже.
+// Находки по локациям: подпись видна сразу рядом с предметом и строго вписана в экран.
+function placeFindTag() {
+  if (!roomFind || !roomFind.tag) return;
+  const r = roomFind.el.getBoundingClientRect(), tag = roomFind.tag;
+  const tw = tag.offsetWidth, th = tag.offsetHeight, pad = 12;
+  const cx = Math.max(pad + tw / 2, Math.min(innerWidth - pad - tw / 2, r.left + r.width / 2));
+  let ty = r.bottom + 6;
+  if (ty + th + pad > innerHeight) ty = Math.max(pad, r.top - th - 6);
+  tag.style.left = cx + 'px';
+  tag.style.top = ty + 'px';
+}
 function popFind(el, text, plus) {
   const r = el.getBoundingClientRect(), pop = document.createElement('div');
   pop.className = 'find-pop ' + (plus ? 'plus' : 'minus');
   pop.textContent = text;
-  pop.style.left = r.left + r.width / 2 + 'px';
-  pop.style.top = r.top + r.height / 2 + 'px';
   document.body.append(pop);
+  const pw = pop.offsetWidth, pad = 12;
+  const cx = Math.max(pad + pw / 2, Math.min(innerWidth - pad - pw / 2, r.left + r.width / 2));
+  pop.style.left = cx + 'px';
+  pop.style.top = Math.max(40, Math.min(innerHeight - 40, r.top + r.height / 2)) + 'px';
   setTimeout(() => pop.remove(), 1600);
 }
 function spawnRoomFind(roomId, id) {
@@ -850,7 +863,7 @@ function spawnRoomFind(roomId, id) {
   const [, delta, icon, name, extra] = entry, room = ROOMS[roomId];
   const len = buttLength() * .95, spot = findSpot(room, len);
   if (!spot) return;
-  const el = document.createElement('button'), img = new Image();
+  const el = document.createElement('button'), img = new Image(), tag = document.createElement('div');
   el.type = 'button'; el.className = 'afind';
   el.setAttribute('aria-label', name[I18N.lang]);
   el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len}px;height:${len}px;--a:${rnd(-.35, .35).toFixed(2)}rad`;
@@ -858,12 +871,15 @@ function spawnRoomFind(roomId, id) {
   img.onerror = () => { img.onerror = null; img.src = findSvgUrl(icon); };
   img.src = `../assets/find-${id}.webp`;
   el.append(img);
+  tag.className = 'find-tag';
+  tag.textContent = name[I18N.lang];
   let taken = false;
   const take = () => {
     if (taken) return;
     taken = true;
     roomFind = null;
     el.classList.add('taken');
+    tag.remove();
     rustle();
     if (!findsGot.includes(id)) findsGot.push(id);
     saveFinds();
@@ -881,7 +897,9 @@ function spawnRoomFind(roomId, id) {
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
   el.onclick = e => { if (!e.detail) take(); };
   room.el.append(el);
-  roomFind = { roomId, id, el };
+  document.body.append(tag);
+  roomFind = { roomId, id, el, tag, name };
+  placeFindTag();
 }
 function checkRoomFinds() {
   if (roomFind || !findsPlan.length) return;
@@ -982,6 +1000,7 @@ function translate() {
     r.btn.querySelector('span').textContent = r.name[I18N.lang];
     r.butts.forEach(label);
   }
+  if (roomFind && roomFind.tag) { roomFind.tag.textContent = roomFind.name[I18N.lang]; placeFindTag(); }
 }
 
 // Мягкое шуршание бумаги: шум с неровной огибающей и редкими хрусткими зёрнами.
@@ -1108,6 +1127,7 @@ function choose(id) {
   if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack = null; } // недобранная пачка появится снова
   if (roomFind && id !== roomFind.roomId) { // ушли из комнаты, не тронув находку — откладываем её чуть позже
     roomFind.el.remove();
+    roomFind.tag?.remove();
     const slot = findsPlan.find(x => x[0] === roomFind.roomId && x[1] === roomFind.id);
     if (slot) slot[2] = count + FIND_REQUEUE_GAP;
     roomFind = null;
@@ -1139,7 +1159,7 @@ const wake = () => { clearInterval(clock); clock = setInterval(tick, 100); };
 wake();
 for (const type of ['visibilitychange', 'pageshow', 'focus']) addEventListener(type, wake);
 let rt;
-const relayout = () => { settle(); layout(); clearTimeout(rt); rt = setTimeout(() => Object.values(ROOMS).forEach(refit), 150); };
+const relayout = () => { settle(); layout(); placeFindTag(); clearTimeout(rt); rt = setTimeout(() => { Object.values(ROOMS).forEach(refit); placeFindTag(); }, 150); };
 addEventListener('resize', relayout);
 
 // Листание комнат на весь экран: палец, мышь, стрелки, колесо. На первой и последней — упор.
