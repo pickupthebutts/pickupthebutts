@@ -17,30 +17,9 @@ const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
 // Поймай таракана: раз в 125–150 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
 const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 125, ROACH_MAX_GAP = 150;
-// Находки на Асфальте: 19 объектов, равномерно от 30–100 до ~19 950 с шагом ±⅓ (700–1 400 окурков).
-// Если уйти с Асфальта, не нажав на находку, она пропадает с пола и уходит в конец очереди — всплывёт позже.
+// Находки на Асфальте (список в awards.js → FINDS.asphalt): интервал 700–1 400 окурков.
 const FIND_GAP_MIN = 700, FIND_GAP_MAX = 1400;
-const ASPHALT_FINDS = [
-  ['beer-can', 100, '🥫', { ru: 'Пустая банка из-под пива', en: 'Empty beer can' }],
-  ['nose', 2, '👃', { ru: 'Человеческий нос', en: 'Human nose' }],
-  ['condom', 30, '🎈', { ru: 'Растянутый презерватив', en: 'Stretched condom' }],
-  ['sparrow', -20, '🐦', { ru: 'Воробей на спине', en: 'Sparrow on its back' }],
-  ['glove', 300, '🧤', { ru: 'Старая рваная перчатка', en: 'Old torn glove' }],
-  ['gum', -5, '🫧', { ru: 'Жёваная розовая жвачка', en: 'Chewed pink gum' }],
-  ['ziplock', 200, '📦', { ru: 'Зиплок с мукой (блок Marlboro Red)', en: 'Ziplock of flour (Marlboro Red carton)' }],
-  ['ticket', 100, '✈️', { ru: 'Авиабилет в Геленджик', en: 'Flight ticket to Gelendzhik' }],
-  ['finger', -75, '☝️', { ru: 'Человеческий палец', en: 'Human finger' }],
-  ['ring', -100, '💍', { ru: 'Обручальное золотое кольцо', en: 'Gold wedding ring' }],
-  ['pacifier', 25, '🍼', { ru: 'Соска', en: 'Pacifier' }],
-  ['stalin-stamp', 67, '📮', { ru: 'Марка со Сталиным', en: 'Stalin postage stamp' }],
-  ['dollar-chain', -100, '💲', { ru: 'Серебряная цепочка со знаком доллара в стразах', en: 'Rhinestone dollar silver chain' }],
-  ['cigar', 500, '🚬', { ru: 'Окурок сигары', en: 'Cigar stub' }],
-  ['potato', 25, '🥔', { ru: 'Картофелина в мундире', en: 'Jacket potato' }],
-  ['straw', -25, '🥤', { ru: 'Трубочка от лимонада', en: 'Lemonade straw' }],
-  ['eye', -3, '👁️', { ru: 'Человеческий глаз в глазнице', en: 'Human eye in socket' }],
-  ['goldfish', 50, '🐠', { ru: 'Золотая рыбка', en: 'Goldfish' }],
-  ['mendeleev', 40, '🖼️', { ru: 'Портрет Менделеева', en: 'Portrait of Mendeleev' }],
-];
+const ASPHALT_FINDS = (typeof FINDS !== 'undefined' && FINDS.asphalt) ? FINDS.asphalt : [];
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -259,15 +238,17 @@ if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
   savePacks();
 }
 
-// Находки на Асфальте: перемешанная очередь недобранных находок и порог следующей.
-let findsLeft = null, findNext = 0;
+// Находки на Асфальте: перемешанная очередь недобранных находок, собранные и порог следующей.
+let findsLeft = null, findsGot = [], findNext = 0;
 try {
   findsLeft = JSON.parse(localStorage.getItem('asphalt-finds-left'));
+  findsGot = JSON.parse(localStorage.getItem('finds-got') || '[]');
   findNext = +localStorage.getItem('asphalt-finds-next') || 0;
 } catch {}
 const saveFinds = () => {
   try {
     localStorage.setItem('asphalt-finds-left', JSON.stringify(findsLeft));
+    localStorage.setItem('finds-got', JSON.stringify(findsGot));
     localStorage.setItem('asphalt-finds-next', findNext);
   } catch {}
 };
@@ -276,10 +257,6 @@ if (!Array.isArray(findsLeft)) {
   for (let i = findsLeft.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [findsLeft[i], findsLeft[j]] = [findsLeft[j], findsLeft[i]]; }
   findNext = Math.floor(rnd(30, 101));
   saveFinds();
-}
-function findSvgUrl(icon) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f6f0e3" stroke="#2e2923" stroke-width="4"/><text x="50" y="66" text-anchor="middle" font-size="48">${icon}</text></svg>`;
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 // Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp/png.
@@ -737,6 +714,7 @@ function spawnAsphaltFind() {
     el.classList.add('taken');
     rustle();
     findsLeft = findsLeft.filter(x => x !== id);
+    if (!findsGot.includes(id)) findsGot.push(id);
     findNext = count + Math.floor(rnd(FIND_GAP_MIN, FIND_GAP_MAX + 1));
     saveFinds();
     const prev = count, next = Math.max(0, count + delta), actual = next - prev;

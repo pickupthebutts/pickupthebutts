@@ -107,10 +107,50 @@ async function start() {
     $('guest').hidden = !!user || !ready; $('member').hidden = !user; $('logout').disabled = !ready;
     if (!user) return;
     $('who').textContent = user.displayName || user.email || '';
+    drawFinds();
     drawPacks();
     drawAwards(total());
     $('total').textContent = total().toLocaleString(I18N.lang);
     for (const r of ROOMS) $('n-' + r).textContent = ((own[r] || 0) + Object.values(others).reduce((s, o) => s + (o[r] || 0), 0)).toLocaleString(I18N.lang);
+  }
+  function drawFinds() {
+    if (typeof FINDS === 'undefined') return;
+    const lang = I18N.lang;
+    const got = new Set(recall('finds-got') || []);
+    const left = recall('asphalt-finds-left');
+    if (Array.isArray(left) && !got.size) {
+      const leftSet = new Set(left);
+      for (const [id] of FINDS.asphalt) if (!leftSet.has(id)) got.add(id);
+    }
+    for (const r of ROOMS) {
+      const box = $('finds-' + r);
+      if (!box) continue;
+      const list = FINDS[r] || [];
+      if (!list.length) {
+        const li = document.createElement('li');
+        li.className = 'finds-empty';
+        li.textContent = lang === 'ru' ? 'Находки скоро появятся' : 'Finds coming soon';
+        box.replaceChildren(li);
+        continue;
+      }
+      box.replaceChildren(...list.map(([id, delta, icon, name]) => {
+        const li = document.createElement('li'), img = new Image(), b = document.createElement('b');
+        const has = got.has(id);
+        img.alt = ''; img.loading = 'lazy';
+        img.onerror = () => { img.onerror = null; img.src = findSvgUrl(icon); };
+        img.src = new URL(`./assets/find-${id}.webp`, import.meta.url).href;
+        li.classList.toggle('locked', !has);
+        b.textContent = has ? name[lang] : '?';
+        li.append(img, b);
+        if (has) {
+          const val = document.createElement('span');
+          val.className = delta > 0 ? 'plus' : 'minus';
+          val.textContent = delta > 0 ? '+' + delta : String(delta);
+          li.append(val);
+        }
+        return li;
+      }));
+    }
   }
   function drawPacks() {
     const box = $('packs');

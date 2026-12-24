@@ -81,7 +81,40 @@ const PACKS = [
   ['copd', { ru: 'Хроническая болезнь лёгких', en: 'Chronic lung disease' }],
   ['infertility', { ru: 'Бесплодие', en: 'Infertility' }],
 ];
+// Находки по локациям: [id, delta, запасной эмодзи, название].
+const FINDS = {
+  living: [],
+  kitchen: [],
+  bath: [],
+  bedroom: [],
+  asphalt: [
+    ['beer-can', 100, '🥫', { ru: 'Пустая банка из-под пива', en: 'Empty beer can' }],
+    ['nose', 2, '👃', { ru: 'Человеческий нос', en: 'Human nose' }],
+    ['condom', 30, '🎈', { ru: 'Растянутый презерватив', en: 'Stretched condom' }],
+    ['sparrow', -20, '🐦', { ru: 'Воробей на спине', en: 'Sparrow on its back' }],
+    ['glove', 300, '🧤', { ru: 'Старая рваная перчатка', en: 'Old torn glove' }],
+    ['gum', -5, '🫧', { ru: 'Жёваная розовая жвачка', en: 'Chewed pink gum' }],
+    ['ziplock', 200, '📦', { ru: 'Зиплок с мукой (блок Marlboro Red)', en: 'Ziplock of flour (Marlboro Red carton)' }],
+    ['ticket', 100, '✈️', { ru: 'Авиабилет в Геленджик', en: 'Flight ticket to Gelendzhik' }],
+    ['finger', -75, '☝️', { ru: 'Человеческий палец', en: 'Human finger' }],
+    ['ring', -100, '💍', { ru: 'Обручальное золотое кольцо', en: 'Gold wedding ring' }],
+    ['pacifier', 25, '🍼', { ru: 'Соска', en: 'Pacifier' }],
+    ['stalin-stamp', 67, '📮', { ru: 'Марка со Сталиным', en: 'Stalin postage stamp' }],
+    ['dollar-chain', -100, '💲', { ru: 'Серебряная цепочка со знаком доллара в стразах', en: 'Rhinestone dollar silver chain' }],
+    ['cigar', 500, '🚬', { ru: 'Окурок сигары', en: 'Cigar stub' }],
+    ['potato', 25, '🥔', { ru: 'Картофелина в мундире', en: 'Jacket potato' }],
+    ['straw', -25, '🥤', { ru: 'Трубочка от лимонада', en: 'Lemonade straw' }],
+    ['eye', -3, '👁️', { ru: 'Человеческий глаз в глазнице', en: 'Human eye in socket' }],
+    ['goldfish', 50, '🐠', { ru: 'Золотая рыбка', en: 'Goldfish' }],
+    ['mendeleev', 40, '🖼️', { ru: 'Портрет Менделеева', en: 'Portrait of Mendeleev' }],
+  ],
+};
 const rankOf = n => RANKS.filter(r => r[0] <= n).pop();
+
+function findSvgUrl(icon) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f6f0e3" stroke="#2e2923" stroke-width="4"/><text x="50" y="66" text-anchor="middle" font-size="48">${icon}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
 
 // Запасная векторная картинка пачки с предупреждением, пока в assets нет pack-<id>.webp.
 function packSvgUrl(title) {
