@@ -81,11 +81,32 @@ const PACKS = [
   ['copd', { ru: 'Хроническая болезнь лёгких', en: 'Chronic lung disease' }],
   ['infertility', { ru: 'Бесплодие', en: 'Infertility' }],
 ];
-// Находки по локациям: [id, delta, запасной эмодзи, название].
+// Находки по локациям: [id, delta, запасной эмодзи, название, доп.эффект?].
 const FINDS = {
   living: [],
   kitchen: [],
-  bath: [],
+  bath: [
+    ['mold-lenin', -70, '🦠', { ru: 'Чёрная плесень в форме Ленина', en: 'Black mold shaped like Lenin' }],
+    ['thermometer', 10, '🌡️', { ru: 'Разбитый градусник с каплями ртути', en: 'Broken thermometer with mercury drops' }],
+    ['spider', 100, '🕷️', { ru: 'Паукан', en: 'Big spider' }],
+    ['broken-rib', 500, '🦴', { ru: 'Перелом ребра', en: 'Broken rib' }],
+    ['old-weed', -420, '🌿', { ru: 'Остатки очень старой травки', en: 'Remains of very old weed' }],
+    ['razor', 200, '🪒', { ru: 'Ржавая опасная бритва', en: 'Rusty straight razor' }],
+    ['soap-floor', 25, '🧼', { ru: 'Мыло на полу', en: 'Soap on the floor' }],
+    ['soap-sink', -25, '🫧', { ru: 'Мыло на раковине', en: 'Soap on the sink' }],
+    ['iphone', 0, '📱', { ru: 'Айфон', en: 'iPhone' }, { scene: 'scene-iphone', ms: 3000 }],
+    ['stockings', -50, '🧦', { ru: 'Пара женских чулок', en: 'Pair of women’s stockings' }],
+    ['dyk-pyk', 69, '💨', { ru: 'Дык-пык', en: 'Dyk-pyk' }],
+    ['epstein-files', -1000, '📁', { ru: 'Файлы Эпштейна', en: 'Epstein files' }],
+    ['old-baby', 500, '👶', { ru: 'Старый ребёнок', en: 'Old baby' }],
+    ['biomaterials', 150, '🧪', { ru: 'Биоматериалы', en: 'Biomaterials' }],
+    ['lighter', 10, '🔥', { ru: 'Зажигалка', en: 'Lighter' }],
+    ['vaseline', 25, '🧴', { ru: 'Вазелин', en: 'Vaseline' }],
+    ['naloxone', 0, '💉', { ru: 'Налоксон', en: 'Naloxone' }, { scene: 'scene-naloxone', ms: 1500 }],
+    ['red-wine', 150, '🍷', { ru: 'Бокал красного вина', en: 'Glass of red wine' }],
+    ['vibrator', 5, '⚡', { ru: 'Вибратор', en: 'Vibrator' }],
+    ['bath-eye', -50, '👁️', { ru: 'Человеческий глаз', en: 'Human eye' }],
+  ],
   bedroom: [],
   asphalt: [
     ['beer-can', 100, '🥫', { ru: 'Пустая банка из-под пива', en: 'Empty beer can' }],

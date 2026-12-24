@@ -193,7 +193,7 @@ async function start() {
         li.classList.toggle('locked', !has);
         b.textContent = has ? name[lang] : '?';
         li.append(img, b);
-        if (has) {
+        if (has && delta) {
           const val = document.createElement('span');
           val.className = delta > 0 ? 'plus' : 'minus';
           val.textContent = delta > 0 ? '+' + delta : String(delta);
