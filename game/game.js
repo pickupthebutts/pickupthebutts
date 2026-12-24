@@ -1150,3 +1150,13 @@ for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addE
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !document.fullscreenElement) setFull(false); });
 I18N.onChange(labelFull);
+
+// Тестовый параметр ?test=<id> или ?test=scene-<name> для быстрой проверки находок и сцен на телефоне.
+const testParam = new URLSearchParams(location.search).get('test');
+if (testParam) setTimeout(() => {
+  if (testParam.startsWith('scene-')) showFindScene(testParam, 3000, testParam);
+  else {
+    const roomId = Object.keys(FINDS).find(r => FINDS[r].some(f => f[0] === testParam));
+    if (roomId) { choose(roomId); spawnRoomFind(roomId, testParam); }
+  }
+}, 600);
