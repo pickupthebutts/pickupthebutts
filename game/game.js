@@ -323,7 +323,7 @@ cStyle.textContent = `
 #peephole img,#peephole svg{display:block;width:100%;height:100%;object-fit:cover}
 #find-scene{position:fixed;inset:0;z-index:90;background:#000;pointer-events:all;opacity:1;transition:opacity .3s ease-out}
 #find-scene.gone{opacity:0;pointer-events:none}
-#find-scene img{display:block;width:100%;height:100%;object-fit:cover}`;
+#find-scene img{display:block;width:100%;height:100%;object-fit:contain}`;
 document.head.append(cStyle);
 const cTimer = document.createElement('div');
 cTimer.id = 'crystal-timer'; cTimer.hidden = true;
