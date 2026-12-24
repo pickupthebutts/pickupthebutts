@@ -8,13 +8,13 @@ const FIRST_MIN = 3, FIRST_MAX = 6;
 // Пока комната закрыта, в ней незаметно появляется 1–2 окурка с паузами 3–12 секунд.
 const AWAY_MIN = 1, AWAY_MAX = 2, AWAY_GAP_MIN = 3000, AWAY_GAP_MAX = 12000;
 // Кристаллы: первые три партии в окнах 55–65, 105–115 и 155–165, затем всю игру раз в 250–350 окурков.
-// Каждое 5-е появление добавляет +1 кристалл до 10 штук; на сбор всегда 3 секунды, успех даёт ×10 на 5 секунд.
-// Один раз за игру после случайного успешного сбора вместо ускорения на 3 секунды появляется вид в дверной глазок.
-const CRYSTALS = 5, CRYSTAL_MAX = 10, GRAB_TIME = 3000, BOOST = 10, BOOST_TIME = 5000, PEEPHOLE_TIME = 3000;
+// Каждое 5-е появление добавляет +1 кристалл до 10 штук; на сбор всегда 3 секунды, успех вываливает 50 окурков за 5 секунд (лежат, пока не соберёшь).
+// Один раз за игру после случайного успешного сбора вместо дождя окурков на 3 секунды появляется вид в дверной глазок.
+const CRYSTALS = 5, CRYSTAL_MAX = 10, GRAB_TIME = 3000, BOOST_BUTTS = 50, BOOST_TIME = 5000, PEEPHOLE_TIME = 3000;
 const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250, CRYSTAL_MAX_GAP = 350;
-// Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда на PACK_TIME вместо окурков появляются пачки (+20) в PACK_SPEED раз чаще.
+// Выбитые зубы: 8 штук нужно собрать за TOOTH_TIME, тогда за PACK_TIME выпадает 10 пачек (+20), каждая исчезает через 1 секунду.
 // Действует всю игру случайно, но не чаще чем раз в TOOTH_MIN_GAP окурков и не на одном счёте с наградой.
-const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_SPEED = 3, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
+const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_DROP_COUNT = 10, PACK_TTL = 1000, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
 // Поймай таракана: раз в 125–150 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
 const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 125, ROACH_MAX_GAP = 150;
 // Находки на Асфальте (список в awards.js → FINDS.asphalt): интервал 700–1 400 окурков.
@@ -130,13 +130,18 @@ function fits(room, x, y, a, len, self, gap = GAPS.at(-1)) {
     if (ui.some(r => sx > r.left - 22 && sx < r.right + 22 && sy > r.top - topY - 22 && sy < r.bottom - topY + 22)) return false;
     if (room.blocks.some(b => px > b[0] - pad && px < b[2] + pad && py > b[1] - pad && py < b[3] + pad)) return false;
   }
+  if (gap < 0) return true;
   return room.butts.every(o => o === self || spine(o.x, o.y, o.a, o.len).every(p => pts.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > gap / scale)));
 }
 
-function findSpot(room, len, self) {
+function findSpot(room, len, self, allowOverlap = false) {
   for (const gap of GAPS) for (let i = 0; i < 400; i++) {
     const x = rnd(0, W), y = rnd(0, H), a = rnd(0, Math.PI * 2);
     if (fits(room, x, y, a, len, self, gap)) return { x, y, a };
+  }
+  if (allowOverlap) for (let i = 0; i < 300; i++) {
+    const x = rnd(0, W), y = rnd(0, H), a = rnd(0, Math.PI * 2);
+    if (fits(room, x, y, a, len, self, -1)) return { x, y, a };
   }
 }
 
@@ -363,6 +368,7 @@ function grab(c) {
   setTimeout(() => c.el.remove(), 400);
   if (!quest.started) { quest.started = Date.now(); syncLock(); }
   if (--quest.left > 0) return;
+  const room = quest.room;
   quest = null;
   cgrabs++;
   if (!peepholeDone && cgrabs >= peepholeAt) {
@@ -372,8 +378,8 @@ function grab(c) {
     return;
   }
   saveCrystals();
-  boost = { until: Date.now() + BOOST_TIME };
-  plan();
+  const now = Date.now();
+  boost = { room, until: now + BOOST_TIME, left: BOOST_BUTTS, nextAt: now };
   syncLock();
 }
 function failQuest() {
@@ -416,9 +422,18 @@ function tickCrystals(now) {
     const left = quest.started + GRAB_TIME - now;
     if (left <= 0) failQuest(); else showTimer('✦ ' + (left / 1000).toFixed(1));
   } else if (boost) {
+    const step = BOOST_TIME / BOOST_BUTTS;
+    while (boost.left > 0 && now >= boost.nextAt) {
+      add(boost.room, true);
+      boost.left--;
+      boost.nextAt += step;
+    }
     const left = boost.until - now;
-    if (left > 0) showTimer('×' + BOOST + ' · ' + (left / 1000).toFixed(1));
-    else { boost = null; cTimer.hidden = true; plan(); syncLock(); }
+    if (left > 0) showTimer('✦ ' + (left / 1000).toFixed(1));
+    else {
+      while (boost.left-- > 0) add(boost.room, true);
+      boost = null; cTimer.hidden = true; plan(); syncLock();
+    }
   }
 }
 
@@ -446,11 +461,9 @@ function grabTooth(t) {
   setTimeout(() => t.el.remove(), 400);
   if (!toothQuest.started) { toothQuest.started = Date.now(); syncLock(); }
   if (--toothQuest.left > 0) return;
-  const room = toothQuest.room;
+  const room = toothQuest.room, now = Date.now();
   toothQuest = null;
-  packBoost = { until: Date.now() + PACK_TIME };
-  addPack(room);
-  plan();
+  packBoost = { room, until: now + PACK_TIME, left: PACK_DROP_COUNT, nextAt: now };
   syncLock();
 }
 function failToothQuest() {
@@ -473,14 +486,20 @@ function tickTeeth(now) {
     const left = toothQuest.started + TOOTH_TIME - now;
     if (left <= 0) failToothQuest(); else showTimer('🦷 ' + (left / 1000).toFixed(1));
   } else if (packBoost) {
+    const step = PACK_TIME / PACK_DROP_COUNT;
+    while (packBoost.left > 0 && now >= packBoost.nextAt) {
+      addPack(packBoost.room, PACK_TTL);
+      packBoost.left--;
+      packBoost.nextAt += step;
+    }
     const left = packBoost.until - now;
-    if (left > 0) showTimer('×' + PACK_SPEED + ' · ' + (left / 1000).toFixed(1));
+    if (left > 0) showTimer('📦 ' + (left / 1000).toFixed(1));
     else { packBoost = null; cTimer.hidden = true; plan(); syncLock(); }
   }
 }
-function addPack(room) {
+function addPack(room, ttl = 0) {
   const len = buttLength() * .95;
-  const spot = findSpot(room, len);
+  const spot = findSpot(room, len, null, true);
   if (!spot) return;
   const el = document.createElement('button'), img = new Image();
   el.type = 'button'; el.className = 'pack';
@@ -506,6 +525,7 @@ function addPack(room) {
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = take; else take(); } };
   el.onclick = e => { if (!e.detail) take(); };
   room.el.append(el);
+  if (ttl) setTimeout(() => { if (!taken) { taken = true; el.classList.add('taken'); setTimeout(() => el.remove(), 260); } }, ttl);
 }
 
 // Бонус 3: бегающий таракан; каждый тап по нему бросает горку окурков (+10 к счёту).
@@ -737,12 +757,12 @@ function checkAsphaltFinds() {
   spawnAsphaltFind();
 }
 
-function add(room) {
-  if (room.butts.length >= MAX) return;
+function add(room, force = false) {
+  if (!force && room.butts.length >= MAX) return;
   const type = nextType();
   if (!type) return;
   const len = buttLength() * type[1] / 450 * rnd(.93, 1.07);
-  const spot = findSpot(room, len);
+  const spot = findSpot(room, len, null, force);
   if (!spot) { bag.push(type); return; } // пол заполнен — ждём, пока освободится место
   const el = document.createElement('div'), btn = document.createElement('button');
   el.className = 'butt'; btn.type = 'button';
@@ -902,8 +922,7 @@ function start(room) {
 }
 
 // Сверяемся с часами, а не ждём один длинный таймер: он может потеряться, когда вкладка засыпает.
-// Во время ускорения кристаллами ожидание короче в BOOST раз, в режиме пачки — в PACK_SPEED раз.
-const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT) / (boost ? BOOST : packBoost ? PACK_SPEED : 1); };
+const plan = () => { due = Date.now() + rnd(MIN_WAIT, MAX_WAIT); };
 function tick() {
   if (document.hidden) return;
   const now = Date.now(), left = due - now;
@@ -915,18 +934,19 @@ function tick() {
     add(r);
     if (--r.away.left > 0) r.away.at = now + rnd(AWAY_GAP_MIN, AWAY_GAP_MAX); else r.away = null;
   }
+  if (boost || packBoost) return;
   for (const r of Object.values(ROOMS)) {
     if (!r.seen || r.butts.length) { r.empty = 0; continue; }
     if (!r.empty) r.empty = now + rnd(MIN_EMPTY, MAX_EMPTY);
     else if (now >= r.empty || r.empty - now > MAX_EMPTY) {
-      if (packBoost && r === ROOMS[current]) addPack(r); else add(r);
+      add(r);
       r.empty = 0;
       if (r === ROOMS[current]) return plan();
     }
   }
-  if (!ROOMS[current].seen || (!ROOMS[current].butts.length && !packBoost) || (left > 0 && left <= MAX_WAIT)) return;
+  if (!ROOMS[current].seen || !ROOMS[current].butts.length || (left > 0 && left <= MAX_WAIT)) return;
   plan();
-  if (packBoost) addPack(ROOMS[current]); else add(ROOMS[current]);
+  add(ROOMS[current]);
 }
 
 function refit(room) {
