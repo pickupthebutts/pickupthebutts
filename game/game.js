@@ -17,8 +17,8 @@ const CRYSTAL_RANGES = [[55, 65], [105, 115], [155, 165]], CRYSTAL_MIN_GAP = 250
 const TEETH = 8, TOOTH_TIME = 3000, PACK_TIME = 5000, PACK_DROP_COUNT = 10, PACK_TTL = 1000, PACK_VALUE = 20, TOOTH_MIN_GAP = 400, TOOTH_MAX_GAP = 650;
 // Поймай таракана: раз в 125–150 окурков бегает 5 секунд; каждый тап по нему бросает горку окурков (+10 к счёту).
 const ROACH_TIME = 5000, PILE_VALUE = 10, ROACH_MIN_GAP = 125, ROACH_MAX_GAP = 150;
-// Находки по локациям (списки в awards.js → FINDS): интервал 700–1 400 окурков.
-const FIND_GAP_MIN = 700, FIND_GAP_MAX = 1400;
+// Находки по локациям (списки в awards.js → FINDS): расставлены в шахматном порядке на 200..19 750 окурков.
+const FIND_FIRST = 200, FIND_LAST = 19750, FIND_REQUEUE_GAP = 450;
 const HOLD = 420; // сколько сплющенный окурок лежит, прежде чем растаять
 const GAPS = [40, 28, 18, 12]; // просвет между окурками в пикселях экрана: теснее, только когда просторного места нет
 const W = 1672, H = 941;
@@ -250,38 +250,38 @@ if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
   savePacks();
 }
 
-// Находки по локациям: для каждой комнаты хранится перемешанная очередь недобранных находок и порог следующей.
-let findsGot = [], findsState = {};
+// Находки по локациям: единый шахматный график [roomId, id, at] на 200..19 750 окурков без пересечений между комнатами.
+let findsGot = [], findsPlan = [];
 try {
   findsGot = JSON.parse(localStorage.getItem('finds-got') || '[]');
-  findsState = JSON.parse(localStorage.getItem('finds-state-v1') || '{}') || {};
+  findsPlan = JSON.parse(localStorage.getItem('finds-plan-v2') || '[]');
 } catch {}
 const saveFinds = () => {
   try {
     localStorage.setItem('finds-got', JSON.stringify(findsGot));
-    localStorage.setItem('finds-state-v1', JSON.stringify(findsState));
+    localStorage.setItem('finds-plan-v2', JSON.stringify(findsPlan));
   } catch {}
 };
-function roomFindState(roomId) {
-  const list = (typeof FINDS !== 'undefined' && FINDS[roomId]) ? FINDS[roomId] : [];
-  if (!list.length) return null;
-  if (!findsState[roomId]) {
-    let left = null, next = 0;
-    if (roomId === 'asphalt') {
-      try {
-        left = JSON.parse(localStorage.getItem('asphalt-finds-left'));
-        next = +localStorage.getItem('asphalt-finds-next') || 0;
-      } catch {}
+if (typeof FINDS !== 'undefined') {
+  const allTotal = Object.values(FINDS).reduce((s, l) => s + l.length, 0);
+  if (findsPlan.length !== allTotal) {
+    const active = Object.entries(FINDS).filter(([, l]) => l.length).map(([roomId, l]) => {
+      const ids = l.map(f => f[0]);
+      for (let i = ids.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      return { roomId, ids };
+    });
+    const interleaved = [];
+    for (let i = 0; active.some(a => i < a.ids.length); i++) {
+      for (const a of active) if (i < a.ids.length) interleaved.push([a.roomId, a.ids[i]]);
     }
-    if (!Array.isArray(left)) {
-      left = list.map(f => f[0]).filter(id => !findsGot.includes(id));
-      for (let i = left.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [left[i], left[j]] = [left[j], left[i]]; }
-      next = Math.floor(rnd(30, 101));
-    }
-    findsState[roomId] = { left, next };
+    const step = interleaved.length > 1 ? (FIND_LAST - FIND_FIRST) / (interleaved.length - 1) : 0;
+    findsPlan = interleaved.map(([roomId, id], i) => {
+      let at = Math.round(FIND_FIRST + i * step + rnd(-35, 35));
+      while (AWARDS.some(a => a[0] === at) || RANKS.some(r => r[0] === at)) at += 3;
+      return [roomId, id, at];
+    });
     saveFinds();
   }
-  return findsState[roomId];
 }
 
 // Запасные векторные картинки: показываются, пока в assets нет crystal.png, tooth.png, pack.png, roach.png, pile.png и peephole.webp/png.
@@ -751,7 +751,7 @@ function checkWarnPacks() {
   if (next) spawnWarnPack(ROOMS[current], next[0]);
 }
 
-// Находки по локациям: плюс/минус к счёту или полноэкранная сцена; если уйти из локации, уходят в конец очереди.
+// Находки по локациям: плюс/минус к счёту или полноэкранная сцена; если уйти из локации, сдвигаются позже.
 function popFind(el, text, plus) {
   const r = el.getBoundingClientRect(), pop = document.createElement('div');
   pop.className = 'find-pop ' + (plus ? 'plus' : 'minus');
@@ -761,11 +761,9 @@ function popFind(el, text, plus) {
   document.body.append(pop);
   setTimeout(() => pop.remove(), 1600);
 }
-function spawnRoomFind(roomId) {
-  const st = roomFindState(roomId);
-  if (!st || !st.left.length) return;
-  const list = FINDS[roomId], id = st.left[0], entry = list.find(f => f[0] === id);
-  if (!entry) { st.left.shift(); saveFinds(); return; }
+function spawnRoomFind(roomId, id) {
+  const list = FINDS[roomId], entry = list && list.find(f => f[0] === id);
+  if (!entry) return;
   const [, delta, icon, name, extra] = entry, room = ROOMS[roomId];
   const len = buttLength() * .95, spot = findSpot(room, len);
   if (!spot) return;
@@ -784,9 +782,7 @@ function spawnRoomFind(roomId) {
     roomFind = null;
     el.classList.add('taken');
     rustle();
-    st.left = st.left.filter(x => x !== id);
     if (!findsGot.includes(id)) findsGot.push(id);
-    st.next = count + Math.floor(rnd(FIND_GAP_MIN, FIND_GAP_MAX + 1));
     saveFinds();
     if (extra && extra.scene) {
       showFindScene(extra.scene, extra.ms || 3000, name[I18N.lang]);
@@ -805,12 +801,11 @@ function spawnRoomFind(roomId) {
   roomFind = { roomId, id, el };
 }
 function checkRoomFinds() {
-  if (roomFind) return;
+  if (roomFind || !findsPlan.length) return;
   if (quest || boost || peephole || findScene || toothQuest || packBoost || roach || warnPack) return;
-  const st = roomFindState(current);
-  if (!st || !st.left.length || count < st.next) return;
   if (AWARDS.some(a => a[0] === count) || RANKS.some(r => r[0] === count) || $('prize').classList.contains('on')) return;
-  spawnRoomFind(current);
+  const next = findsPlan.find(([roomId, id, at]) => roomId === current && !findsGot.includes(id) && count >= at);
+  if (next) spawnRoomFind(next[0], next[1]);
 }
 
 function add(room, force = false) {
@@ -1023,14 +1018,10 @@ function choose(id) {
   if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
   if (toothQuest && ROOMS[id] !== toothQuest.room) failToothQuest(); // не успели начать — зубы исчезают
   if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack = null; } // недобранная пачка появится снова
-  if (roomFind && id !== roomFind.roomId) { // ушли из комнаты, не тронув находку — уходит в конец очереди этой комнаты
+  if (roomFind && id !== roomFind.roomId) { // ушли из комнаты, не тронув находку — откладываем её чуть позже
     roomFind.el.remove();
-    const st = roomFindState(roomFind.roomId);
-    if (st) {
-      st.left = st.left.filter(x => x !== roomFind.id);
-      st.left.push(roomFind.id);
-      st.next = count + Math.floor(rnd(FIND_GAP_MIN, FIND_GAP_MAX + 1));
-    }
+    const slot = findsPlan.find(x => x[0] === roomFind.roomId && x[1] === roomFind.id);
+    if (slot) slot[2] = count + FIND_REQUEUE_GAP;
     roomFind = null;
     saveFinds();
   }
