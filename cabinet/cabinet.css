@@ -40,6 +40,8 @@ h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;
 #got,#got-packs,#got-ranks{font-weight:500;color:var(--muted)}
 #awards,#packs,#ranks{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:22px 12px}
 #awards li,#packs li,#ranks li{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:14px}
+#awards li:not(.locked),.finds li:not(.locked):not(.finds-empty),#ranks li:not(.locked):not(.next-rank),#packs li:not(.locked){cursor:pointer;transition:transform .15s ease}
+#awards li:not(.locked):active,.finds li:not(.locked):not(.finds-empty):active,#ranks li:not(.locked):not(.next-rank):active,#packs li:not(.locked):active{transform:scale(.96)}
 #awards img,#ranks img{width:88px;height:88px;object-fit:contain}
 #packs img{width:64px;height:92px;object-fit:contain}
 #awards b,#packs b,#ranks b{font-weight:600}
@@ -50,3 +52,12 @@ h2{display:flex;justify-content:space-between;margin:32px 0 14px;font-size:20px;
 #ranks .next-rank b{color:var(--ink)}
 #account[hidden]{display:none}
 .back{display:flex;align-items:center;gap:7px;min-height:39px;padding:0 14px;white-space:nowrap}
+#card-zoom{position:fixed;inset:0;z-index:120;background:rgba(20,17,14,.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;cursor:pointer;animation:cz-fade .18s ease-out}
+.cz-box{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:26px 22px 22px;width:min(340px,100%);max-height:90dvh;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.38);animation:cz-pop .2s cubic-bezier(.2,1.2,.4,1)}
+.cz-box img{width:min(240px,68vw);height:min(240px,68vw);object-fit:contain}
+.cz-box b{font-size:20px;font-weight:600;line-height:1.25}
+.cz-box span{font-size:15px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.cz-box span.plus{color:#2d6a4f}
+.cz-box span.minus{color:#9b2226}
+@keyframes cz-fade{from{opacity:0}to{opacity:1}}
+@keyframes cz-pop{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}

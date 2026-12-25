@@ -103,6 +103,34 @@ async function start() {
   user = recall('player') || undefined;
   if (user) { own = load(); others = recall('others.' + user.uid) || {}; window.signedIn = true; }
 
+  // Карточка увеличения награды, находки, рэнка или пачки по тапу в личном кабинете.
+  if (page) {
+    const closeZoom = () => document.getElementById('card-zoom')?.remove();
+    page.addEventListener('click', e => {
+      const li = e.target.closest('#awards li, #ranks li, .finds li, #packs li');
+      if (!li || li.classList.contains('locked') || li.classList.contains('next-rank') || li.classList.contains('finds-empty')) return;
+      const img = li.querySelector('img'), b = li.querySelector('b'), span = li.querySelector('span');
+      if (!img) return;
+      closeZoom();
+      const wrap = document.createElement('div'), box = document.createElement('div'), big = new Image(), title = document.createElement('b');
+      wrap.id = 'card-zoom';
+      box.className = 'cz-box';
+      big.src = img.src; big.alt = b ? b.textContent : '';
+      title.textContent = b ? b.textContent : '';
+      box.append(big, title);
+      if (span && span.textContent) {
+        const sub = document.createElement('span');
+        sub.className = span.className;
+        sub.textContent = span.textContent;
+        box.append(sub);
+      }
+      wrap.append(box);
+      wrap.onclick = closeZoom;
+      document.body.append(wrap);
+    });
+    addEventListener('keydown', e => { if (e.key === 'Escape') closeZoom(); });
+  }
+
   function drawPage() {
     $('guest').hidden = !!user || !ready; $('member').hidden = !user; $('logout').disabled = !ready;
     if (!user) return;
