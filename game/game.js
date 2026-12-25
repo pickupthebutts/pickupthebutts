@@ -222,24 +222,30 @@ try { roachNext = +localStorage.getItem('roach-next-v3') || 0; } catch {}
 const saveRoach = () => { try { localStorage.setItem('roach-next-v3', roachNext); } catch {} };
 if (!roachNext) { roachNext = Math.floor(rnd(ROACH_MIN_GAP, ROACH_MAX_GAP + 1)); saveRoach(); }
 
-// Коллекционные пачки с предупреждениями: 17 штук, первая в 50–100, 17-я в 19 950–19 980, остальные равномерно между ними.
+// Коллекционные пачки с предупреждениями: 20 штук (50..19 980); три особых разнесены на примерно равном расстоянии друг от друга.
 const PACK_MIN_COOLDOWN = 400; // защита от пачек подряд, если счёт уже высокий
+const SPECIAL_PACKS = ['blasphemy', 'psychiatry', 'pidor'];
 let packsGot = [], packsPlan = [], packsLast = 0;
 try {
   packsGot = JSON.parse(localStorage.getItem('packs-got') || '[]');
-  packsPlan = JSON.parse(localStorage.getItem('packs-plan-v2') || '[]');
+  packsPlan = JSON.parse(localStorage.getItem('packs-plan-v3') || '[]');
   packsLast = +localStorage.getItem('packs-last') || 0;
 } catch {}
 const savePacks = () => {
   try {
     localStorage.setItem('packs-got', JSON.stringify(packsGot));
-    localStorage.setItem('packs-plan-v2', JSON.stringify(packsPlan));
+    localStorage.setItem('packs-plan-v3', JSON.stringify(packsPlan));
     localStorage.setItem('packs-last', packsLast);
   } catch {}
 };
 if (typeof PACKS !== 'undefined' && packsPlan.length !== PACKS.length) {
-  const ids = PACKS.map(p => p[0]);
-  for (let i = ids.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const rest = PACKS.map(p => p[0]).filter(id => !SPECIAL_PACKS.includes(id));
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const specials = SPECIAL_PACKS.slice().sort(() => Math.random() - .5);
+  const slots = [Math.floor(rnd(2, 5)), Math.floor(rnd(9, 12)), Math.floor(rnd(15, 18))];
+  const ids = new Array(PACKS.length);
+  slots.forEach((s, i) => { ids[s] = specials[i]; });
+  for (let i = 0, k = 0; i < ids.length; i++) if (!ids[i]) ids[i] = rest[k++];
   const first = Math.floor(rnd(50, 101)), last = Math.floor(rnd(19950, 19981));
   const step = (last - first) / (ids.length - 1);
   packsPlan = ids.map((id, i) => {
@@ -779,26 +785,39 @@ function addPile(room) {
   room.el.append(el);
 }
 
-// Коллекционные пачки с предупреждениями: появляются по одной и при тапе улетают в коллекцию.
+// Коллекционные пачки с предупреждениями: появляются по одной с подписью и при тапе улетают в коллекцию.
+function placeItemTag(item) {
+  if (!item || !item.tag) return;
+  const r = item.el.getBoundingClientRect(), tag = item.tag;
+  const tw = tag.offsetWidth, th = tag.offsetHeight, pad = 12;
+  const cx = Math.max(pad + tw / 2, Math.min(innerWidth - pad - tw / 2, r.left + r.width / 2));
+  let ty = r.bottom + 6;
+  if (ty + th + pad > innerHeight) ty = Math.max(pad, r.top - th - 6);
+  tag.style.left = cx + 'px';
+  tag.style.top = ty + 'px';
+}
 function spawnWarnPack(room, id) {
   const entry = PACKS.find(p => p[0] === id);
   if (!entry) return;
   const len = buttLength() * 1.02;
   const spot = findSpot(room, len);
   if (!spot) return;
-  const el = document.createElement('button'), img = new Image();
+  const el = document.createElement('button'), img = new Image(), tag = document.createElement('div');
   el.type = 'button'; el.className = 'wpack';
   el.setAttribute('aria-label', entry[1][I18N.lang]);
-  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len * .69}px;height:${len}px;--a:${rnd(-.35, .35).toFixed(2)}rad`;
+  el.style.cssText = `left:${spot.x}px;top:${spot.y}px;width:${len * .64}px;height:${len}px;--a:${rnd(-.35, .35).toFixed(2)}rad`;
   img.alt = ''; img.draggable = false;
   img.onerror = () => { img.onerror = null; img.src = packSvgUrl(entry[1][I18N.lang]); };
   img.src = `../assets/pack-${id}.webp`;
   el.append(img);
+  tag.className = 'find-tag';
+  tag.textContent = entry[1][I18N.lang];
   let taken = false;
   const collect = () => {
     if (taken) return;
     taken = true;
     warnPack = null;
+    tag.remove();
     packsLast = count;
     if (!packsGot.includes(id)) { packsGot.push(id); }
     savePacks();
@@ -825,7 +844,9 @@ function spawnWarnPack(room, id) {
   el.onpointerdown = e => { if (e.button === 0) { if (isFull() && !drag) tapped = collect; else collect(); } };
   el.onclick = e => { if (!e.detail) collect(); };
   room.el.append(el);
-  warnPack = { id, room, el };
+  document.body.append(tag);
+  warnPack = { id, room, el, tag, name: entry[1] };
+  placeItemTag(warnPack);
 }
 function checkWarnPacks() {
   if (warnPack || quest || boost || peephole || findScene || finale || toothQuest || packBoost || roach || roomFind) return;
@@ -836,16 +857,7 @@ function checkWarnPacks() {
 }
 
 // Находки по локациям: подпись видна сразу рядом с предметом и строго вписана в экран.
-function placeFindTag() {
-  if (!roomFind || !roomFind.tag) return;
-  const r = roomFind.el.getBoundingClientRect(), tag = roomFind.tag;
-  const tw = tag.offsetWidth, th = tag.offsetHeight, pad = 12;
-  const cx = Math.max(pad + tw / 2, Math.min(innerWidth - pad - tw / 2, r.left + r.width / 2));
-  let ty = r.bottom + 6;
-  if (ty + th + pad > innerHeight) ty = Math.max(pad, r.top - th - 6);
-  tag.style.left = cx + 'px';
-  tag.style.top = ty + 'px';
-}
+const placeFindTag = () => { placeItemTag(roomFind); placeItemTag(warnPack); };
 function popFind(el, text, plus) {
   const r = el.getBoundingClientRect(), pop = document.createElement('div');
   pop.className = 'find-pop ' + (plus ? 'plus' : 'minus');
@@ -1000,7 +1012,9 @@ function translate() {
     r.btn.querySelector('span').textContent = r.name[I18N.lang];
     r.butts.forEach(label);
   }
-  if (roomFind && roomFind.tag) { roomFind.tag.textContent = roomFind.name[I18N.lang]; placeFindTag(); }
+  if (roomFind && roomFind.tag) roomFind.tag.textContent = roomFind.name[I18N.lang];
+  if (warnPack && warnPack.tag) warnPack.tag.textContent = warnPack.name[I18N.lang];
+  placeFindTag();
 }
 
 // Мягкое шуршание бумаги: шум с неровной огибающей и редкими хрусткими зёрнами.
@@ -1124,7 +1138,7 @@ function choose(id) {
   if (locked()) return;
   if (quest && ROOMS[id] !== quest.room) failQuest(); // не успели начать — кристаллы исчезают
   if (toothQuest && ROOMS[id] !== toothQuest.room) failToothQuest(); // не успели начать — зубы исчезают
-  if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack = null; } // недобранная пачка появится снова
+  if (warnPack && ROOMS[id] !== warnPack.room) { warnPack.el.remove(); warnPack.tag?.remove(); warnPack = null; } // недобранная пачка появится снова
   if (roomFind && id !== roomFind.roomId) { // ушли из комнаты, не тронув находку — откладываем её чуть позже
     roomFind.el.remove();
     roomFind.tag?.remove();
@@ -1259,7 +1273,7 @@ for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addE
 addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !document.fullscreenElement) setFull(false); });
 I18N.onChange(labelFull);
 
-// Тестовый параметр ?test=<id|scene-*|19999> для быстрой проверки находок, сцен и финала на телефоне.
+// Тестовый параметр ?test=<id|scene-*|pack-*|19999> для быстрой проверки находок, пачек, сцен и финала на телефоне.
 const testParam = new URLSearchParams(location.search).get('test');
 if (testParam) setTimeout(() => {
   if (testParam === '19999') {
@@ -1269,6 +1283,7 @@ if (testParam) setTimeout(() => {
     count = saved;
     runFinale(true);
   } else if (testParam.startsWith('scene-')) showFindScene(testParam, 3000, testParam);
+  else if (testParam.startsWith('pack-')) spawnWarnPack(ROOMS[current], testParam.slice(5));
   else {
     const roomId = Object.keys(FINDS).find(r => FINDS[r].some(f => f[0] === testParam));
     if (roomId) { choose(roomId); spawnRoomFind(roomId, testParam); }
